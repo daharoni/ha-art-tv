@@ -1,0 +1,101 @@
+import json
+from http.client import HTTPConnection
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import threading
+import unittest
+from unittest.mock import patch
+from xml.etree import ElementTree
+import server
+
+
+class Bridge(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = TemporaryDirectory()
+        root = Path(cls.tmp.name)
+        folder = root/'Test'
+        folder.mkdir()
+        (folder/'01 Art.JPG').write_bytes(b'image')
+        (folder/'no.txt').touch()
+        (folder/'secret.png').symlink_to(folder/'no.txt')
+        http = cls.http = server.ThreadingHTTPServer(('127.0.0.1',0),server.Handler)
+        http.library = server.catalog(root)
+        http.demo = False
+        http.keys = dict(family='family-test',living='living-test',control='control-test')
+        http.lock = threading.Lock()
+        http.choices = root/'choices.json'
+        http.seconds = 0
+        threading.Thread(target=http.serve_forever,daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.http.shutdown()
+        cls.http.server_close()
+        cls.tmp.cleanup()
+
+    def setUp(self):
+        self.http.screens = {room:server.Screen() for room in server.ROOMS}
+
+    def request(self,route,token='control-test',data=None,code=200):
+        conn = HTTPConnection(*self.http.server_address, timeout=3)
+        conn.request('POST' if data else 'GET', '/'+route, json.dumps(data) if data else None,
+                     {'Authorization':'Bearer '+token})
+        response = conn.getresponse()
+        body = response.read()
+        conn.close()
+        self.assertEqual(response.status,code)
+        return json.loads(body) if response.getheader('Content-Type')=='application/json' else body
+
+    def test_collections(self):
+        self.request('control/living',data=dict(action='select',collection='Test'))
+        a = self.request('tv/living','living-test')
+        self.assertEqual(a['count'],1)
+        self.assertEqual(a['label'],'Art')
+        self.assertEqual(self.request('tv/living/'+a['item'],'living-test'),b'image')
+        rooms = server.load_rooms(self.http.choices,self.http.library[0])
+        self.assertEqual(rooms['living'].collection,'Test')
+        self.assertEqual(rooms['family'].collection,server.BUILTIN)
+
+    def test_roles(self):
+        self.request('control/family','family-test',code=401)
+        self.request('tv/family','living-test',code=401)
+        self.request('tv/living','living-test',dict(action='postcard',text='hey'),400)
+        self.request('control/family',data=dict(action='ack'),code=400)
+        self.request('control/living',data=dict(action='select',collection='../'),code=400)
+        self.request('tv/family/keys.json','family-test',code=404)
+        self.request('','demo',code=404)
+
+    def test_receipt(self):
+        post = dict(action='postcard',text='Dinner?')
+        old = self.request('control/family',data=post)['pending']
+        new = self.request('control/family',data=post)['pending']
+        a = self.request('tv/family','family-test',dict(action='ack',id=old))
+        self.assertEqual(a['note']['id'],new)
+        self.request('tv/family','family-test',dict(action='report',visible=True,showing=new))
+        self.request('tv/family','family-test',dict(action='ack',id=new))
+        b = self.request('control/family')
+        self.assertEqual((b['last_shown'],b['acknowledged'],b['pending']),(new,new,None))
+        self.assertFalse(self.request('control/living')['active'])
+
+    def test_timeouts_and_rotation(self):
+        s = self.http.screens['family']
+        groups = self.http.library[0]
+        s.command(dict(action='report',visible=True,showing='art'),groups,False)
+        s.command(dict(action='postcard',text='Hi',seconds=2),groups,True)
+        with patch('server.time.monotonic',return_value=s.changed+20):
+            s.update(groups,15)
+            self.assertIsNone(s.note)
+            self.assertFalse(s.status()['active'])
+            self.assertEqual(s.index,1)
+
+    def test_package(self):
+        with patch.object(server,'ROOT',Path(self.tmp.name)):
+            server.build('family','http://192.168.1.10:8787',self.http.keys)
+            folder = server.ROOT/'dist'/'family'
+            settings = (folder/'settings.js').read_text()
+            self.assertIn('family-test',settings)
+            self.assertNotIn('control-test',settings)
+            self.assertNotIn('living-test',settings)
+            self.assertEqual(ElementTree.parse(folder/'config.xml').find('{*}access').get('origin'),
+                             'http://192.168.1.10:8787')

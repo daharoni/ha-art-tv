@@ -1,0 +1,152 @@
+[
+  {
+    "group": "Monet • Haystacks",
+    "id": "64818",
+    "artist": "Claude Monet",
+    "title": "Stacks of Wheat (End of Summer)",
+    "date": "1890–91",
+    "source": "https://www.artic.edu/artworks/64818",
+    "image": "https://www.artic.edu/iiif/2/a38e2828-ec6f-ece1-a30f-70243449197b/full/3000,/0/default.jpg",
+    "filename": "01 Claude Monet — Stacks of Wheat (End of Summer).jpg"
+  },
+  {
+    "group": "Monet • Haystacks",
+    "id": "14624",
+    "artist": "Claude Monet",
+    "title": "Stacks of Wheat (End of Day, Autumn)",
+    "date": "1890–91",
+    "source": "https://www.artic.edu/artworks/14624",
+    "image": "https://www.artic.edu/iiif/2/4c364c64-2108-4e19-5fc5-1ab26ba924a7/full/3000,/0/default.jpg",
+    "filename": "02 Claude Monet — Stacks of Wheat (End of Day, Autumn).jpg"
+  },
+  {
+    "group": "Monet • Haystacks",
+    "id": "16560",
+    "artist": "Claude Monet",
+    "title": "Stack of Wheat (Snow Effect, Overcast Day)",
+    "date": "1890–91",
+    "source": "https://www.artic.edu/artworks/16560",
+    "image": "https://www.artic.edu/iiif/2/db36f74f-47d9-ad08-cdf9-b4b436e6d18c/full/3000,/0/default.jpg",
+    "filename": "03 Claude Monet — Stack of Wheat (Snow Effect, Overcast Day).jpg"
+  },
+  {
+    "group": "Monet • Haystacks",
+    "id": "81545",
+    "artist": "Claude Monet",
+    "title": "Stacks of Wheat (Sunset, Snow Effect)",
+    "date": "1890–91",
+    "source": "https://www.artic.edu/artworks/81545",
+    "image": "https://www.artic.edu/iiif/2/be0d3e50-a600-6f33-ea8f-16a34d892442/full/3000,/0/default.jpg",
+    "filename": "04 Claude Monet — Stacks of Wheat (Sunset, Snow Effect).jpg"
+  },
+  {
+    "group": "Monet • Haystacks",
+    "id": "100191",
+    "artist": "Claude Monet",
+    "title": "Stack of Wheat (Thaw, Sunset)",
+    "date": "1890–91",
+    "source": "https://www.artic.edu/artworks/100191",
+    "image": "https://www.artic.edu/iiif/2/8bd40b36-43ea-8b02-d76a-b325962b86db/full/3000,/0/default.jpg",
+    "filename": "05 Claude Monet — Stack of Wheat (Thaw, Sunset).jpg"
+  },
+  {
+    "group": "Van Gogh",
+    "id": "crows",
+    "artist": "Vincent van Gogh",
+    "title": "Wheatfield with Crows",
+    "date": "1890",
+    "source": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Wheatfield_with_crows_-_Google_Art_Project.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/b/ba/Vincent_van_Gogh_-_Wheatfield_with_crows_-_Google_Art_Project.jpg",
+    "filename": "01 Vincent van Gogh — Wheatfield with Crows.jpg"
+  },
+  {
+    "group": "Van Gogh",
+    "id": "met",
+    "artist": "Vincent van Gogh",
+    "title": "Wheat Field with Cypresses",
+    "date": "1889",
+    "source": "https://www.metmuseum.org/art/collection/search/436535",
+    "image": "https://images.metmuseum.org/CRDImages/ep/original/DP-42549-001.jpg",
+    "filename": "02 Vincent van Gogh — Wheat Field with Cypresses.jpg"
+  },
+  {
+    "group": "Van Gogh",
+    "id": "14586",
+    "artist": "Vincent van Gogh",
+    "title": "The Poet's Garden",
+    "date": "1888",
+    "source": "https://www.artic.edu/artworks/14586",
+    "image": "https://www.artic.edu/iiif/2/fa5aaa98-8095-07d6-3b7d-3dfccc518191/full/3000,/0/default.jpg",
+    "filename": "03 Vincent van Gogh — The Poet's Garden.jpg"
+  },
+  {
+    "group": "Van Gogh",
+    "id": "28560",
+    "artist": "Vincent van Gogh",
+    "title": "The Bedroom",
+    "date": "1889",
+    "source": "https://www.artic.edu/artworks/28560",
+    "image": "https://www.artic.edu/iiif/2/6644829f-f292-c5c4-a73c-0356a6fdbf0d/full/3000,/0/default.jpg",
+    "filename": "04 Vincent van Gogh — The Bedroom.jpg"
+  },
+  {
+    "group": "Modern masters",
+    "id": "yb",
+    "artist": "Wassily Kandinsky",
+    "title": "Yellow–Red–Blue",
+    "date": "1925",
+    "source": "https://commons.wikimedia.org/wiki/File:Kandinsky_-_Gelb-Rot-Blau,_1925.png",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/2/22/Kandinsky_-_Gelb-Rot-Blau%2C_1925.png",
+    "filename": "01 Wassily Kandinsky — Yellow–Red–Blue.jpg"
+  },
+  {
+    "group": "Modern masters",
+    "id": "8980",
+    "artist": "Vasily Kandinsky",
+    "title": "Landscape with Two Poplars",
+    "date": "1912",
+    "source": "https://www.artic.edu/artworks/8980",
+    "image": "https://www.artic.edu/iiif/2/9694ca0c-c4c4-e48d-566f-4d248990cff4/full/3000,/0/default.jpg",
+    "filename": "02 Wassily Kandinsky — Landscape with Two Poplars.jpg"
+  },
+  {
+    "group": "Modern masters",
+    "id": "90207",
+    "artist": "Marsden Hartley",
+    "title": "Movement No. 10",
+    "date": "1917",
+    "source": "https://www.artic.edu/artworks/90207",
+    "image": "https://www.artic.edu/iiif/2/768387ba-f972-b43b-39f7-98cb37dad883/full/3000,/0/default.jpg",
+    "filename": "03 Marsden Hartley — Movement No. 10.jpg"
+  },
+  {
+    "group": "Modern masters",
+    "id": "61204",
+    "artist": "Franz Marc",
+    "title": "The Bull",
+    "date": "1912",
+    "source": "https://www.artic.edu/artworks/61204",
+    "image": "https://www.artic.edu/iiif/2/66011122-fd4f-6110-0b83-01a26d9cff2e/full/3000,/0/default.jpg",
+    "filename": "04 Franz Marc — The Bull.jpg"
+  },
+  {
+    "group": "Modern masters",
+    "id": "65937",
+    "artist": "Marsden Hartley",
+    "title": "Landscape No. 3, Cash Entry Mines, New Mexico",
+    "date": "1920",
+    "source": "https://www.artic.edu/artworks/65937",
+    "image": "https://www.artic.edu/iiif/2/9b6f838e-5424-d030-2d2f-c9380830d631/full/3000,/0/default.jpg",
+    "filename": "05 Marsden Hartley — Landscape No. 3, Cash Entry Mines, New Mexico.jpg"
+  },
+  {
+    "group": "Modern masters",
+    "id": "144467",
+    "artist": "Piet Mondrian",
+    "title": "Farm near Duivendrecht",
+    "date": "c. 1916",
+    "source": "https://www.artic.edu/artworks/144467",
+    "image": "https://www.artic.edu/iiif/2/b8ca5039-1d0c-648d-ad46-838ecea3e14c/full/3000,/0/default.jpg",
+    "filename": "06 Piet Mondrian — Farm near Duivendrecht.jpg"
+  }
+]

@@ -1,0 +1,284 @@
+"""Small trusted-LAN bridge between TV clients and Home Assistant. Python 3.9+."""
+import argparse
+import hashlib
+import json
+import mimetypes
+import re
+from pathlib import Path
+import secrets
+import shutil
+import time
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
+
+ROOT = Path(__file__).resolve().parent
+WEB = ROOT / 'tv'
+BUILTIN = 'Pacific coast'
+ROOMS = ('family', 'living')
+EXTS = {'.jpg', '.jpeg', '.png', '.webp'}
+
+
+def catalog(folder):
+    groups = {BUILTIN: ['print:0', 'print:1', 'print:2']}
+    files = {}
+    for group in sorted(folder.iterdir()):
+        if (group.is_symlink() or not group.is_dir() or group.name.startswith('.')
+                or group.name == BUILTIN):
+            continue
+        for path in sorted(group.iterdir()):
+            if (path.is_symlink() or path.name.startswith('.') or not path.is_file()
+                    or path.suffix.lower() not in EXTS):
+                continue
+            key = hashlib.sha256(f'{path}:{path.stat().st_mtime_ns}'.encode()).hexdigest()
+            files[key] = path
+            groups.setdefault(group.name, []).append(key)
+    return groups, files
+
+
+def library(personal):
+    groups, files = catalog(personal)
+    gallery = ROOT/'gallery'
+    if gallery.is_dir() and not gallery.is_symlink():
+        bundled, assets = catalog(gallery)
+        for name, items in bundled.items():
+            if name not in groups:
+                groups[name] = items
+                files.update({key: assets[key] for key in items})
+    return groups, files
+
+
+class Screen:
+    def __init__(self):
+        self.collection = BUILTIN
+        self.index = 0
+        self.paused = False
+        self.interval = None
+        self.changed = time.monotonic()
+        self.note = None
+        self.last_seen = None
+        self.showing = None
+        self.acknowledged = None
+        self.last_note = None
+        self.last_shown = None
+
+    def update(self, groups, seconds):
+        now = time.monotonic()
+        if self.note and self.note['until'] <= now:
+            self.note = None
+        if self.collection not in groups:
+            self.collection, self.index = BUILTIN, 0
+        seconds = self.interval if self.interval is not None else seconds
+        if not self.paused and seconds and now - self.changed >= seconds:
+            self.index += 1
+            self.changed = now
+        self.index %= len(groups[self.collection])
+
+    def command(self, data, groups, control):
+        action = data.get('action')
+        if action == 'select' and data.get('collection') in groups:
+            self.collection, self.index = data['collection'], 0
+        elif action in ('next', 'previous'):
+            self.index = (self.index + (1 if action == 'next' else -1)) % len(groups[self.collection])
+        elif action in ('pause', 'resume'):
+            self.paused = action == 'pause'
+        elif action == 'interval' and control:
+            if type(data.get('seconds')) is not int or not 5 <= data['seconds'] <= 86400:
+                raise ValueError('Use 5–86400 seconds')
+            self.interval = data['seconds']
+        elif action == 'postcard' and control:
+            text, ttl = data.get('text'), data.get('seconds', 45)
+            if not isinstance(text, str) or not text.strip() or len(text) > 120:
+                raise ValueError('Use 1–120 characters')
+            if type(ttl) is not int or not 1 <= ttl <= 3600:
+                raise ValueError('Use 1–3600 seconds')
+            self.last_note = secrets.token_hex(8)
+            self.note = dict(id=self.last_note, text=' '.join(text.split()), until=time.monotonic()+ttl)
+            return
+        elif action == 'ack' and not control:
+            if self.note and self.note['id'] == data.get('id'):
+                self.acknowledged = self.note['id']
+                self.note = None
+            return
+        elif action == 'clear' and control:
+            self.note = None
+            return
+        elif action == 'report' and not control:
+            self.last_seen = time.monotonic()
+            showing = data.get('showing') if data.get('visible') is True else None
+            self.showing = showing if showing in ('art', self.last_note) else None
+            if self.showing and self.showing == self.last_note:
+                self.last_shown = self.showing
+            return
+        else:
+            raise ValueError('Unknown collection or action')
+        self.changed = time.monotonic()
+
+    def view(self, groups):
+        note = None
+        if self.note:
+            note = dict(id=self.note['id'], text=self.note['text'],
+                        ms=max(0, int((self.note['until']-time.monotonic())*1000)))
+        items = groups[self.collection]
+        return dict(paused=self.paused, collections=list(groups), collection=self.collection, item=items[self.index],
+                    index=self.index, count=len(items), note=note, acknowledged=self.acknowledged)
+
+    def status(self):
+        fresh = self.last_seen is not None and time.monotonic()-self.last_seen < 10
+        shown = self.showing if fresh else None
+        return dict(paused=self.paused, collection=self.collection, showing=shown, active=bool(shown),
+                    last_postcard=self.last_note, last_shown=self.last_shown, acknowledged=self.acknowledged,
+                    pending=self.note['id'] if self.note else None)
+
+
+def load_rooms(path, groups):
+    choices = json.loads(path.read_text()) if path.exists() else {}
+    rooms = {name: Screen() for name in ROOMS}
+    for name, screen in rooms.items():
+        if choices.get(name) in groups:
+            screen.collection = choices[name]
+    return rooms
+
+
+def save_rooms(path, rooms):
+    target = path.with_suffix('.tmp')
+    target.write_text(json.dumps({name: s.collection for name, s in rooms.items()}))
+    target.replace(path)
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 10
+
+    def reply(self, payload, code=200, content='application/json'):
+        if not isinstance(payload, bytes):
+            payload = json.dumps(payload).encode()
+        self.send_response(code)
+        self.send_header('Content-Type', content)
+        self.send_header('Content-Length', str(len(payload)))
+        self.send_header('Cache-Control', 'no-store')
+        if not self.server.demo:
+            self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def do_OPTIONS(self):
+        self.reply(b'', 204)
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        if self.server.demo and path in ('/', '/index.html', '/app.js', '/coast.js', '/settings.js'):
+            if path == '/settings.js':
+                self.reply(b'window.screenConfig={base:"",key:"demo"};', content='text/javascript')
+            elif path.endswith('.js'):
+                self.reply((WEB / path[1:]).read_bytes(), content='text/javascript')
+            else:
+                self.reply((WEB/'index.html').read_bytes(), content='text/html; charset=utf-8')
+            return
+        parts = path.strip('/').split('/')
+        if len(parts) < 2 or parts[1] not in ROOMS:
+            return self.reply({}, 404)
+        role, room = parts[:2]
+        if role not in ('control','tv'):
+            return self.reply({}, 404)
+        expected = self.server.keys['control' if role == 'control' else room]
+        if not secrets.compare_digest(self.headers.get('Authorization','').encode(),
+                                      ('Bearer '+expected).encode()):
+            return self.reply({}, 401)
+        groups, files = self.server.library
+        screen = self.server.screens[room]
+        if len(parts)==3 and role=='tv' and self.command=='GET':
+            photo = files.get(parts[2])
+            if not photo or photo.is_symlink() or photo.parent.is_symlink() or not photo.is_file():
+                return self.reply({}, 404)
+            return self.reply(photo.read_bytes(), content=mimetypes.guess_type(str(photo))[0])
+        if len(parts)!=2:
+            return self.reply({}, 404)
+        data = None
+        if self.command=='POST':
+            try:
+                size = int(self.headers.get('Content-Length',0))
+                if not 0 < size <= 4096:
+                    raise ValueError('Invalid body size')
+                data = json.loads(self.rfile.read(size))
+                if not isinstance(data, dict):
+                    raise ValueError('Expected JSON object')
+            except (ValueError, TypeError, RecursionError):
+                return self.reply({'error':'Invalid command or collection'}, 400)
+        with self.server.lock:
+            screen.update(groups, self.server.seconds)
+            if data is not None:
+                try:
+                    screen.command(data, groups, role=='control')
+                    if data.get('action') == 'select':
+                        save_rooms(self.server.choices, self.server.screens)
+                except (ValueError, TypeError):
+                    return self.reply({'error':'Invalid command or collection'}, 400)
+            result = screen.status() if role=='control' else screen.view(groups)
+            result['interval'] = screen.interval if screen.interval is not None else self.server.seconds
+            if role == 'tv' and result['item'] in files:
+                result['label'] = re.sub(r'^\d+ +', '', files[result['item']].stem)
+        self.reply(result)
+
+    do_POST = do_GET
+
+
+def build(room, base, keys):
+    if not base.startswith(('http://','https://')) or not urlsplit(base).hostname:
+        raise SystemExit('Supply the LAN address of your bridge')
+    from xml.etree import ElementTree as ET
+    target = ROOT/'dist'/room
+    target.mkdir(parents=True, exist_ok=True)
+    for name in ('app.js','coast.js','index.html','icon.png','config.xml'):
+        shutil.copyfile(WEB/name, target/name)
+    settings = dict(room=room, base=base.rstrip('/'), key=keys[room])
+    (target/'settings.js').write_text('window.screenConfig='+json.dumps(settings)+';')
+    ET.register_namespace('', 'http://www.w3.org/ns/widgets')
+    ET.register_namespace('tizen', 'http://tizen.org/ns/widgets')
+    config = ET.parse(target/'config.xml')
+    ET.SubElement(config.getroot(), '{http://www.w3.org/ns/widgets}access', origin=settings['base'])
+    config.write(target/'config.xml', encoding='utf-8', xml_declaration=True)
+    print('Private unsigned TV source prepared in',target)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--bind', default='127.0.0.1')
+    parser.add_argument('--port', type=int, default=8787)
+    parser.add_argument('--seconds', type=int, default=1800, help='Rotation interval, 0 to disable')
+    parser.add_argument('--prepare', choices=ROOMS)
+    parser.add_argument('--url')
+    args = parser.parse_args()
+    private = ROOT/'.local'
+    private.mkdir(mode=0o700, exist_ok=True)
+    path = private/'keys.json'
+    if not path.exists():
+        path.write_text(json.dumps({r: secrets.token_urlsafe(32) for r in (*ROOMS,'control')},indent=2))
+        path.chmod(0o600)
+    keys = json.loads(path.read_text())
+    if args.prepare:
+        return build(args.prepare, args.url or '', keys)
+    folder = private/'art'
+    folder.mkdir(exist_ok=True)
+    with ThreadingHTTPServer((args.bind,args.port), Handler) as server:
+        server.demo = args.bind=='127.0.0.1'
+        server.keys = {r:'demo' for r in keys} if server.demo else keys
+        server.library = library(folder)
+        server.choices = private/('demo.json' if server.demo else 'choices.json')
+        server.screens = load_rooms(server.choices, server.library[0])
+        server.lock = threading.Lock()
+        server.seconds = max(0,args.seconds)
+        print('Browser demo http://127.0.0.1:%s/ (local only)'%args.port if server.demo
+              else 'Bridge listening on '+str(server.server_address),flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == '__main__':
+    main()

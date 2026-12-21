@@ -1,0 +1,30 @@
+# Home Assistant package. Replace 192.168.1.50 with the bridge address.
+rest_command:
+  afterglow:
+    url: "http://192.168.1.50:8787/control/{{ room }}"
+    method: post
+    headers:
+      Authorization: !secret afterglow_auth
+    content_type: "application/json"
+    payload: "{{ command | to_json }}"
+    timeout: 8
+
+sensor:
+  - platform: rest
+    name: Afterglow family
+    unique_id: afterglow_family
+    resource: "http://192.168.1.50:8787/control/family"
+    headers:
+      Authorization: !secret afterglow_auth
+    scan_interval: 5
+    value_template: "{{ 'visible' if value_json.active else 'idle' }}"
+    json_attributes: [collection, interval, paused, showing, last_postcard, last_shown, acknowledged, pending]
+  - platform: rest
+    name: Afterglow living
+    unique_id: afterglow_living
+    resource: "http://192.168.1.50:8787/control/living"
+    headers:
+      Authorization: !secret afterglow_auth
+    scan_interval: 5
+    value_template: "{{ 'visible' if value_json.active else 'idle' }}"
+    json_attributes: [collection, interval, paused, showing, last_postcard, last_shown, acknowledged, pending]

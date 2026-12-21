@@ -1,0 +1,45 @@
+# Optional Home Assistant package. Disabled on first load. Replace both entity
+# IDs and the exact app source name after confirming source selection on your TV.
+automation:
+  - alias: Afterglow living room morning
+    id: afterglow_living_morning
+    initial_state: false
+    triggers:
+      - trigger: time
+        at: "07:00:00"
+    conditions:
+      - condition: state
+        entity_id: media_player.living_room_tv
+        state: "off"
+    actions:
+      - action: media_player.turn_on
+        target:
+          entity_id: media_player.living_room_tv
+      - wait_template: "{{ is_state('media_player.living_room_tv','on') }}"
+        timeout: "00:01:00"
+        continue_on_timeout: false
+      - condition: template
+        value_template: >-
+          {{ state_attr('media_player.living_room_tv','source') == 'Smart Hub'
+             and 'Afterglow' in (state_attr('media_player.living_room_tv','source_list') or []) }}
+      - action: media_player.select_source
+        target:
+          entity_id: media_player.living_room_tv
+        data:
+          source: Afterglow
+  - alias: Afterglow living room midnight
+    id: afterglow_living_midnight
+    initial_state: false
+    triggers:
+      - trigger: time
+        at: "00:00:00"
+    conditions:
+      - condition: state
+        entity_id: sensor.afterglow_living
+        state: visible
+      - condition: template
+        value_template: "{{ state_attr('media_player.living_room_tv','source') == 'Afterglow' }}"
+    actions:
+      - action: media_player.turn_off
+        target:
+          entity_id: media_player.living_room_tv
