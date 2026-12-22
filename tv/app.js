@@ -127,8 +127,8 @@ function illuminate() {
           if (!strength) continue;
           const shine=strength*height*(1-.55*Math.pow(2*x/w-1,2));
           // A warm glint on the upper lip, a much softer shadow just below.
-          d[k]=255; d[k+1]=239; d[k+2]=203; d[k+3]=102*shine;
-          if(j+1<count) d[k+row+3]=42*shine;
+          d[k]=255; d[k+1]=239; d[k+2]=203; d[k+3]=204*shine;
+          if(j+1<count) d[k+row+3]=84*shine;
         }
       }
       ctx.putImageData(out,0,y);
@@ -307,9 +307,10 @@ function update(view, command) {
 const client = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
 let sequence = 0, brightness = null, lamp = false;
 function dim(value) {
-  if (!Number.isFinite(value) || value < 10 || value > 100 || value === brightness) return;
+  if (!Number.isFinite(value) || value < 1 || value > 150 || value === brightness) return;
   brightness = value;
-  $('#shade').style.opacity = String((100 - value) / 100);
+  $('#shade').style.opacity = String(Math.max(0,100 - value) / 100);
+  canvas.style.filter = value > 100 ? 'brightness('+value+'%)' : 'none';
 }
 function report() {
   return {action:'report', lamp, texture:$('#relief').hidden ? 0 : texture, brightness, client, sequence:++sequence, visible:!document.hidden,
@@ -333,8 +334,10 @@ async function sync(action) {
       lamp = view.lamp === true;
       const levels=view.levels || {};
       texture = lamp ? (levels.texture ?? 55) : 0;
-      $('#lamp').style.opacity = String(lamp ? (levels.glow ?? 75)/100 : 0);
-      $('#relief').style.opacity = String(texture/100);
+      const glow=lamp ? (levels.glow ?? 75)/100 : 0;
+      $('#lamp').style.opacity = String(Math.min(1,glow));
+      $('#boost').style.opacity = String(Math.max(0,glow-1));
+      $('#relief').style.opacity = String(texture/200);
       update(view, command);
       if (['next','previous','pause','resume'].includes(command.action) && !noteId && !selecting) showInfo();
     }

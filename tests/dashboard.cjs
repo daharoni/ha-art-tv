@@ -93,6 +93,8 @@ const {chromium}=require('playwright-core'),fs=require('node:fs'),assert=require
  });
  const slider=card.getByRole('slider',{name:'Art brightness'});
  assert.equal(await slider.inputValue(),'55');
+ assert.equal(await slider.getAttribute('min'),'1');
+ assert.equal(await slider.getAttribute('max'),'150');
  assert(await button('Automatic brightness').isDisabled());
  await slider.fill('70');
  assert.deepEqual(await card.evaluate(()=>calls.at(-1)),['script','afterglow_brightness',{room:'living',level:70}]);
@@ -116,7 +118,11 @@ const {chromium}=require('playwright-core'),fs=require('node:fs'),assert=require
    return c.refreshLight(true);
  });
  assert.equal(await card.getByRole('slider',{name:'Paint texture'}).inputValue(),'55');
- assert(await card.getByRole('slider',{name:'Picture light'}).isEnabled());
+ for(const name of ['Picture light','Paint texture']){
+   const control=card.getByRole('slider',{name});
+   assert(await control.isEnabled());
+   assert.equal(await control.getAttribute('max'),'200');
+ }
  assert(await card.evaluate(()=>document.documentElement.scrollWidth<=360));
  console.log('Mock HA launch, confirmation, collection, postcard and mobile width OK');
  } finally{await browser.close()}

@@ -52,6 +52,10 @@ EFFECTS = dict(glow=75, texture=55)
 DEFAULTS = dict(morning=75, day=90, evening=55, night=30)
 
 
+def valid_level(setting, value):
+    return type(value) is int and (0 <= value <= 200 if setting in EFFECTS else 1 <= value <= 150)
+
+
 def daylight(clock, levels=DEFAULTS):
     """Ease into each local-time target during the first 15 minutes."""
     minute = clock.tm_hour * 60 + clock.tm_min + clock.tm_sec / 60
@@ -117,11 +121,11 @@ class Screen:
                 self.levels = {**self.levels, **DEFAULTS}
                 self.light = 'auto'
                 return
-            if setting in self.levels and type(level) is int and (0 if setting in EFFECTS else 10) <= level <= 100:
+            if setting in self.levels and valid_level(setting, level):
                 self.levels = {**self.levels, setting: level}
                 return
-            if setting != 'light' or (level != 'auto' and (type(level) is not int or not 10 <= level <= 100)):
-                raise ValueError('Use auto or 10–100 percent')
+            if setting != 'light' or (level != 'auto' and not valid_level(setting, level)):
+                raise ValueError('Invalid lighting setting or level')
             self.light = level
             return
         elif action == 'interval' and control:
@@ -161,10 +165,10 @@ class Screen:
                 if len(self.report_sequences) > 8:
                     del self.report_sequences[next(iter(self.report_sequences))]
             texture = data.get('texture')
-            self.texture = texture if type(texture) is int and 0 <= texture <= 100 else None
+            self.texture = texture if type(texture) is int and 0 <= texture <= 200 else None
             self.lit = data.get('lamp') if type(data.get('lamp')) is bool else None
             level = data.get('brightness')
-            self.applied = level if type(level) in (int, float) and 10 <= level <= 100 else None
+            self.applied = level if type(level) in (int, float) and 1 <= level <= 150 else None
             self.last_seen = time.monotonic()
             showing = data.get('showing') if data.get('visible') is True else None
             pending = self.note['id'] if self.note else None
@@ -200,11 +204,11 @@ def load_rooms(path, groups):
     rooms = {name: Screen() for name in ROOMS}
     for name, screen in rooms.items():
         level = choices.get('brightness', {}).get(name)
-        if type(level) is int and 10 <= level <= 100:
+        if valid_level('light', level):
             screen.light = level
         screen.lamp = choices.get('lamps', {}).get(name) is True
         for key, value in choices.get('levels', {}).get(name, {}).items():
-            if key in screen.levels and type(value) is int and (0 if key in EFFECTS else 10) <= value <= 100:
+            if key in screen.levels and valid_level(key, value):
                 screen.levels[key] = value
         if choices.get(name) in groups:
             screen.collection = choices[name]

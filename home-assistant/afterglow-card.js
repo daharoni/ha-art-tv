@@ -117,17 +117,17 @@ class AfterglowCard extends HTMLElement {
         <article>
           <div id="light" hidden>
             <label for="level">Art brightness</label><output for="level"></output>
-            <div><input id="level" type="range" min="10" max="100" step="1">
+            <div><input id="level" type="range" min="1" max="150" step="1">
               <button id="auto" aria-label="Automatic brightness">Auto</button></div>
             <span></span>
             <div id="lighting"><details><summary>Daily schedule</summary>
               ${periods.map(([key,time])=>`<div><label for="${key}">${time}</label>
-                <input type="range" min="10" max="100" id="${key}"><output for="${key}"></output></div>`).join('')}
+                <input type="range" min="1" max="150" id="${key}"><output for="${key}"></output></div>`).join('')}
               <button id="defaults">Restore defaults</button>
             </details><button id="lamp" aria-pressed="false">Picture light</button></div>
             <div id="effects" hidden>
               ${effects.map(([key,label])=>`<div><label for="${key}">${label}</label>
-                <input type="range" min="0" max="100" id="${key}"><output for="${key}"></output></div>`).join('')}
+                <input type="range" min="0" max="200" id="${key}"><output for="${key}"></output></div>`).join('')}
               <span>Paint texture catches the light on selected Van Gogh oils.</span>
             </div>
           </div>
@@ -288,7 +288,7 @@ class AfterglowCard extends HTMLElement {
     const lighting=states['sensor.afterglow_brightness_'+this.room];
     const level=Number(lighting?.state), auto=lighting?.attributes.light==='auto';
     q('#light').hidden=!lighting;
-    const valid=ready&&level>=10&&level<=100;
+    const valid=ready&&level>=1&&level<=150;
     q('#auto').disabled=!!this.busy||!valid||auto;
     q('#auto').setAttribute('aria-pressed',String(auto));
     q('#level').disabled=!!this.busy||!valid;

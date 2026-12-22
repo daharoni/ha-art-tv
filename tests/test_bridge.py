@@ -64,7 +64,7 @@ class Bridge(unittest.TestCase):
             self.assertEqual(server.daylight(strptime(clock,'%H:%M')),level)
         cmd = dict(action='brightness',level=45)
         self.request('tv/living','living-test',cmd,400)
-        for bad in (True, 0, 101, '40', 23.1, None):
+        for bad in (True, 0, 151, '40', 23.1, None):
             self.request('control/living',data=dict(cmd,level=bad),code=400)
         before = self.http.screens['living'].changed
         self.request('control/living',data=cmd)
@@ -81,7 +81,7 @@ class Bridge(unittest.TestCase):
             return self.request('control/living',data=dict(action='brightness',setting=setting,level=level),code=code)
         set_light('evening',27)
         set_light('lamp','on')
-        for setting, level in [('lamp',10), ('day','auto'), ('night',1), ('bad',75)]:
+        for setting, level in [('lamp',10), ('day','auto'), ('night',0), ('bad',75)]:
             set_light(setting, level, 400)
         rooms = server.load_rooms(self.http.choices,self.http.library[0])
         self.assertEqual(rooms['living'].levels['evening'],27)
@@ -92,7 +92,11 @@ class Bridge(unittest.TestCase):
             set_light('evening',55,503)
         self.assertEqual(self.request('control/living')['levels']['evening'],27)
         set_light('texture',0)
-        set_light('glow',101,400)
+        set_light('glow',201,400)
+        self.assertEqual(set_light('glow',200)['levels']['glow'],200)
+        set_light('glow',75)
+        self.assertEqual(set_light('day',150)['levels']['day'],150)
+        self.assertEqual(set_light('light',1)['brightness'],1)
         self.assertEqual(set_light('defaults','auto')['levels'],dict(server.DEFAULTS,glow=75,texture=0))
 
     def test_roles(self):

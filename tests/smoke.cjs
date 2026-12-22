@@ -1,6 +1,7 @@
 // Optional. Run from project root with a fresh local demo and @napi-rs/canvas installed. This changes demo state.
 const {createCanvas,loadImage}=require('@napi-rs/canvas'),fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const canvas=createCanvas(1920,1080), nodes={canvas,'#relief':{style:{},hidden:true},'#shade':{style:{}},'#lamp':{style:{}},'.stamp canvas':createCanvas(152,180)},events={};
+const canvas=createCanvas(1920,1080), nodes={canvas,'#boost':{style:{}},'#relief':{style:{},hidden:true},'#shade':{style:{}},'#lamp':{style:{}},'.stamp canvas':createCanvas(152,180)},events={};
+canvas.style={};
 global.document={hidden:false, querySelector:key=>nodes[key]??={hidden:true}, addEventListener:(k,func)=>events[k]=func};
 global.window={screenConfig:{base:"http://127.0.0.1:8787",key:"demo",room:"family"}};
 global.location={search:""};

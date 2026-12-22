@@ -183,7 +183,7 @@ script:
             options: [light, morning, day, evening, night, defaults, lamp, glow, texture]
       level:
         name: Light
-        description: Enter auto or a whole percentage from 10 to 100.
+        description: Use 1–150 for art, 0–200 for effects, auto for the schedule or on/off for the lamp.
         required: true
         selector:
           text: {multiline: false}
@@ -192,7 +192,11 @@ script:
       - if: *invalid
         then: *reject
       - condition: template
-        value_template: "{{ level in ['auto','on','off'] or (setting | default('light') in ['glow','texture'] and level | string | regex_match('^[0-9]$')) or level | string | regex_match('^([1-9][0-9]|100)$') }}"
+        value_template: >-
+          {% set effect = setting | default('light') in ['glow', 'texture'] %}
+          {{ level in ['auto','on','off'] or
+             (level | string | regex_match('^[0-9]{1,3}$') and
+              (0 <= level | int <= 200 if effect else 1 <= level | int <= 150)) }}
       - variables:
           setting_name: "{{ setting | default('light') }}"
           target_light: "{{ level if level in ['auto','on','off'] else level | int }}"

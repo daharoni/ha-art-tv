@@ -9,9 +9,10 @@ function boot(room='family') {
   const timers = new Map(), nodes = {}, events = {}, calls = [];
   const ctx2d = {fillRect() {}, drawImage() {}};
   nodes['#relief'] = {style:{}};
+  nodes['#boost'] = {style:{}};
   nodes['#lamp'] = {style:{}};
   nodes['#shade'] = {style:{}};
-  nodes.canvas = {width:1920, height:1080, getContext:() => ctx2d};
+  nodes.canvas = {style:{},width:1920, height:1080, getContext:() => ctx2d};
   nodes['.stamp canvas'] = {getContext:() => ctx2d};
   const document = {hidden:false,
     querySelector:key => nodes[key] || (nodes[key] = {hidden:true, textContent:'', className:''}),
@@ -19,7 +20,7 @@ function boot(room='family') {
   // mode: ok, down, hang or hold. image: ok, bad or hang. deaf ignores aborts, like a reply already in transit.
   const bridge = {mode:'ok', image:'ok', deaf:false, held:null, paused:false, collection:'Pacific coast',
     index:0, note:null, acknowledged:null, exits:0};
-  const view = () => ({lamp:bridge.lamp,brightness:bridge.brightness,paused:bridge.paused, collections:Object.keys(items), collection:bridge.collection,
+  const view = () => ({levels:bridge.levels,lamp:bridge.lamp,brightness:bridge.brightness,paused:bridge.paused, collections:Object.keys(items), collection:bridge.collection,
     item:items[bridge.collection][bridge.index], index:bridge.index, count:items[bridge.collection].length,
     note:bridge.note && {...bridge.note}, acknowledged:bridge.acknowledged});
   function apply(c) {
@@ -104,13 +105,28 @@ test('shade follows the room and reports the applied value', async () => {
   assert.equal(t.nodes['#shade'].style.opacity,'0.7');
   assert.equal(t.sent('report').at(-1).brightness,30);
   assert.equal(t.nodes['#lamp'].style.opacity,'0.75');
-  assert.equal(t.nodes['#relief'].style.opacity,'0.55');
+  assert.equal(t.nodes['#relief'].style.opacity,'0.275');
   assert.equal(t.nodes['#relief'].hidden,true);
   t.bridge.lamp=false;
   t.bridge.brightness=0;
   await t.advance(1600);
   assert.equal(t.nodes['#lamp'].style.opacity,'0');
   assert.equal(t.nodes['#shade'].style.opacity,'0.7');
+});
+
+test('extended ranges keep original intensity at 100 and clear boost', async () => {
+  const t=boot('living');
+  await t.advance(0);
+  t.bridge.brightness=150; t.bridge.lamp=true; t.bridge.levels={glow:200,texture:200};
+  await t.advance(1600);
+  assert.equal(t.nodes.canvas.style.filter,'brightness(150%)');
+  for(const name of ['#lamp','#boost','#relief']) assert.equal(t.nodes[name].style.opacity,'1');
+  t.bridge.brightness=1; t.bridge.levels={glow:100,texture:100};
+  await t.advance(1600);
+  assert.equal(t.nodes.canvas.style.filter,'none');
+  assert.equal(t.nodes['#shade'].style.opacity,'0.99');
+  assert.equal(t.nodes['#boost'].style.opacity,'0');
+  assert.equal(t.nodes['#relief'].style.opacity,'0.5');
 });
 
 test('ridge detection rejects flat fields, pigment edges and hue shifts', () => {
