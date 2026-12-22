@@ -122,7 +122,7 @@ const {chromium}=require('playwright-core'),fs=require('node:fs'),assert=require
    fake.states['sensor.afterglow_living'].attributes.collection='Painted hours';
    document.body.style.paddingTop='56px';
    delete fake.states['sensor.afterglow_brightness_living'].attributes.levels;
-   fake.callWS=async()=>({response:{status:200,content:{shuffle:[],collection:'Painted hours',living_minute:765,lamp:true,texture:55,levels:{morning:75,day:90,evening:55,night:30,glow:75,texture:55,direction:100,spread:100,warmth:100}}}});
+   fake.callWS=async()=>({response:{status:200,content:{item:'a',rating:'normal',shuffle:[],collection:'Painted hours',living_minute:765,lamp:true,texture:55,levels:{morning:75,day:90,evening:55,night:30,glow:75,texture:55,direction:100,spread:100,warmth:100}}}});
    return c.refreshLight(true);
  });
  assert.equal(await card.getByRole('slider',{name:'Paint texture'}).inputValue(),'55');
@@ -141,6 +141,39 @@ const {chromium}=require('playwright-core'),fs=require('node:fs'),assert=require
    if(process.argv[3]) await card.screenshot({path:process.argv[3].replace('.jpg',width+'.jpg'),fullPage:true});
    assert.deepEqual(size,[width,height]);
  }
+ await card.evaluate(()=>{
+   const frame=document.querySelector('afterglow-card').frame;
+   fake.callWS=async({service_data:{command}})=>{
+     if(command?.action==='catalog')return {response:{status:200,content:{works:[
+       {title:'Where the river bends',item:'river',collection:'Painted hours',index:2,count:4,public:false,rating:'love'},
+       {title:'The monthly canvas',item:'monthly',collection:'Painted hours',index:3,count:4,public:true,rating:'normal'},
+       {title:'Hidden',item:'hidden',collection:'Painted hours',rating:'hide'}]}}};
+     if(command?.action==='hang')frame.item=command.item;
+     if(command?.action==='keep')frame.kept=command.value;
+     if(command?.action==='rate'){frame.rating=command.value;frame.loved=true}
+     if(command?.action==='canvas')frame.edition=command.month;
+     return {response:{status:200,content:frame}};
+   };
+ });
+ await button('Find art').click();
+ await card.getByLabel('Search art').fill('river painted');
+ await card.locator('#plates button').first().waitFor();
+ assert.match(await card.locator('#plates b').first().evaluate(el=>el.style.backgroundImage),/folio-hours/);
+ assert.equal(await card.locator('#plates button').count(),1);
+ await card.getByLabel('Search art').fill('');
+ assert.equal(await card.locator('#plates button').count(),2);
+ await card.selectOption('#filter','love');
+ await button(/Where the river/).click();
+ assert.equal(await card.evaluate(()=>document.querySelector('afterglow-card').frame.item),'river');
+ await card.locator('#keep').click();
+ await button('Release').waitFor();
+ await card.locator('#book').click();
+ await button('Love').click();
+ assert.equal(await button('Love').getAttribute('aria-pressed'),'true');
+ assert(await button('Play favorites').isEnabled());
+ await card.selectOption('#edition',{index:1});
+ await card.locator('#hangMonth').click();
+ assert(await card.evaluate(()=>!!document.querySelector('afterglow-card').frame.edition));
  await card.setViewportSize({width:360,height:760});
  await card.evaluate(async()=>{
    window.mix=[];

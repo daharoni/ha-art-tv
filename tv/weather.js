@@ -1,7 +1,15 @@
 // Three imaginary waterfronts. Geometry and brush marks stay registered as
-// the light moves. The only time input is local minutes since midnight.
+// the light moves. The almanac supplies local solar time and a seasonal palette.
 const weatherTitles=['A bell in the fog','Sails after rain','Where the river bends'];
-function drawWeather(canvas,index,minutes){
+// Tools can finish a frame immediately. The TV consumes the same sequence
+// in short turns, retaining the previous painting until the final brush mark.
+function drawWeather(...args){
+  const it=weatherLayers(...args);
+  while(!it.next().done){}
+}
+function* weatherLayers(canvas,index,minutes,season={}){
+  const {summer=.5,bloom=1,autumn=0,mist=0,cloud=0,rain=0}=season;
+  minutes=season.minute ?? minutes;
   const c=canvas.getContext('2d'),w=1920,h=1080,t=minutes*Math.PI/720;
   const sun=(1-Math.cos(t))/2, dusk=Math.sin(t)**6, wind=Math.sin(t*2+.7);
   let state=633+index;
@@ -9,7 +17,9 @@ function drawWeather(canvas,index,minutes){
   function tint(n,d,e) {
     const channel=i=>{
       const read=s=>parseInt(s.substring(i,i+2),16);
-      return Math.round((read(n)*(1-sun)+read(d)*sun)*(1-dusk)+read(e)*dusk);
+      const base=(read(n)*(1-sun)+read(d)*sun)*(1-dusk)+read(e)*dusk;
+      const overcast=[122,143,156][i/2]*(.45+.55*sun);
+      return Math.round(base+(overcast-base)*(.36*cloud+.14*rain));
     };
     return 'rgb('+[0,2,4].map(channel)+')';
   }
@@ -18,7 +28,10 @@ function drawWeather(canvas,index,minutes){
     silver=tint('c4bab1','fff7db','ffd388'), deep=tint('111832','264d5e','483453'),
     rose=tint('955973','c36846','e05342'),leaf=tint('223344','516845','594553'),
     sea=tint('243454',['70879e','1b777f','385f63'][index],'595578');
-  const horizon=[610,490,440][index],sx=[1340,535,960][index]+245*Math.sin(t+1);
+  const frost=tint('3e415c','adb8c0','996c78'),canopy=tint('223439','568032','875331');
+  const ochre=tint('55343c','c67a32','a54f38');
+  // A high winter river gives way to a lower bank and leafy shallows in summer.
+  const horizon=[610,490,Math.round(440+78*(summer-.5))][index],sx=[1340,535,960][index]+245*Math.sin(t+1);
   function wash(y,bottom,a,b){
     const g=c.createLinearGradient(0,y,0,bottom);g.addColorStop(0,a);g.addColorStop(1,b);
     c.fillStyle=g;c.fillRect(0,y,w,bottom-y);
@@ -35,7 +48,7 @@ function drawWeather(canvas,index,minutes){
     patch(r()*w+wind*65,y,30+r()*260,9+r()*60,j%3===0?sky:pearl,.035+r()*.065,-.09);
   }
   for(let j=10;j>0;j--)patch(sx,255+60*Math.cos(t),j*41,j*32,silver,.047);
-  if(!index)patch(sx,255+60*Math.cos(t),47,47,silver,.85);
+  if(!index)patch(sx,255+60*Math.cos(t),47,47,silver,.85*(1-cloud));
   for(let j=0;j<120;j++){
     const x=r()*w,k=10+r()*86;
     c.fillStyle=deep;c.globalAlpha=.08+r()*.14;
@@ -73,11 +86,22 @@ function drawWeather(canvas,index,minutes){
     for(let i=0;i<2100;i++){
       const x=r()*2120-100,b=1-Math.exp(-((x-1150)**2)/105000);
       const y=horizon-r()*b*(410+100*Math.cos(x/91));
-      patch(x,y,24+r()*62,10+r()*45,[leaf,deep,deep,sea,pearl][i%5],.2+r()*.47);
+      const rank=(i*137%211)/211;
+      let hue=[leaf,deep,deep,sea,pearl][i%5];
+      if(i%5<3){
+        if(rank<autumn)hue=ochre;
+        else if(rank<summer*.65)hue=canopy;
+        else if(rank>.6+summer*.55)hue=frost;
+      }
+      patch(x,y,24+r()*62,10+r()*45,hue,.2+r()*.47);
     }
   }
+  // Haze gathers around the far bank and goes into its reflection.
+  c.globalAlpha=.64*mist;
+  wash(0,horizon,'transparent',pearl);
   c.globalAlpha=1;wash(horizon,h,pearl,sea);
   // Reflect a frozen copy of the shoreline, then break up its verticals.
+  yield;
   const mirror=c.getImageData(0,0,w,horizon);
   const reflected=c.getImageData(0,horizon,w,h-horizon);
   for(let j=0;j<h-horizon;j++){
@@ -109,15 +133,28 @@ function drawWeather(canvas,index,minutes){
   if(index===2){
     for(let i=0;i<650;i++){
       const x=r()*w,y=horizon+120+r()*545;
-      if(y<910-270*Math.cos(x*.005+1.2)+50*Math.sin(x/57))continue;
+      if(y<910+120*(.5-summer)-270*Math.cos(x*.005+1.2)+50*Math.sin(x/57))continue;
       patch(x,y,8+r()*52,2+r()*14,[leaf,sea,deep,pearl][i%4],.75);
-      if(i%13===0)patch(x,y-10,16,8,i%2?silver:rose,.93);
+      if(i%7===0){
+        const open=Math.max(0,Math.min(1,4*(bloom-(i*59%101)/136)));
+        if(open)patch(x,y-10,20*open,10*open,i%2?silver:rose,.96);
+      }
     }
   }
+  if(rain){
+    const saved=state;
+    for(let j=0;j<850;j++){
+      const x=r()*w,y=horizon+r()*(h-horizon);
+      patch(x,y,4+32*r(),1+3*r(),silver,rain*.34);
+    }
+    state=saved;
+  }
   // Lay down short, seeded broken-color strokes sampled from the underpainting.
+  yield;
   const rgb=c.getImageData(0,0,w,h).data;
   c.lineCap='round';
   for(let j=0;j<49000;j++){
+    if(j%384===0)yield;
     const x=r()*w,y=r()*h,water=y>=horizon,small=j>33000;
     const k=4*(Math.floor(x)+Math.floor(y)*w),v=(r()-.5)*57,b=(r()-.5)*43;
     const length=(small?3:11)+r()*(small?10:41),slope=water ? .06*Math.sin(y/13+t):.32*Math.sin(x/80+y/140)-.22;

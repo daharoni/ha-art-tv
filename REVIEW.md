@@ -162,3 +162,11 @@ Verified the museum files against the acquisition checksums and compared the Yel
 Samsung confirmed the new package running and visible. HA received a Tidelands frame and two successive local minutes from Painted hours. The offline canvas test checks opacity, deterministic replay and change across adjacent minutes for each new scene. The redraw is synchronous. Remote responsiveness during that redraw still needs a physical timing check.
 
 Checked the deployed dashboard with the HA sidebar open at 1280 × 800, 1366 × 768, 1680 × 1050 and 1920 × 1080. All 20 covers fit the available height. Browser tests also cover draft retention, visible feedback inside the modal, schedule access without the brightness sensor, mobile width and shuffle editing.
+
+### Seasons and curation · bridge 0.8.1 and TV 0.1.10
+
+The Yellow accepted the sky automation and delivered the current condition and solar anchors to both rooms. The CU7000 on 0.1.9 reported the monthly painting, then two successive minutes of the river under Keep on wall. The earlier renderer took 2.6–3.2 seconds for those river frames. The signed 0.1.10 package installed, but the panel returned to standby before confirming a new frame. Verify the next visible river report and compare `draw_slice_ms` with `draw_ms`. These measure JavaScript wall time and exclude final display latency.
+
+The revised brush pass yields between groups of strokes and swaps in a complete canvas. Run `node tests/redraw.cjs` after building the studio to exercise input during painting, preservation of the previous frame and cancellation on navigation. Slowed Chrome accepted the menu key during painting. The longest measured step was under 100 ms in two runs. This is not a hardware measurement.
+
+In HA the live finder returned 111 works and populated every thumbnail. The public title index covers legacy copies without publishing private images. All four landscape sizes retained the 20 covers. Bridge tests exercise stale ratings, temporary folder loss, restoring hidden works, favorites, interval persistence, archive release, weather expiry and day marks. Studio checks include leap-day replay, year navigation, monthly thumbnails, sail removal and PNG download.

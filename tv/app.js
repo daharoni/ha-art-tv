@@ -271,21 +271,53 @@ const renderers = {
 };
 // The bundled JPEG is a permanent still for older clients. On this TV
 // the same scene follows local time, with no continuous animation.
-let lastMinute = null;
+let lastMinute = null, lastFrame = '', drawMs=null, drawSlice=null;
+function monthly(view){
+  return view.collection==='Painted hours' && view.index===3 && view.label==='The monthly canvas';
+}
 const useStill=new Set();
 function livingPrint(view) {
   if (useStill.has(view.item)) return false;
+  if (monthly(view)) return typeof drawMonth==='function';
   if (view.collection==='Painted hours') return typeof drawWeather==='function' && weatherTitles[view.index]===view.label;
   return view.collection==='Tidelands' && typeof drawTidelands==='function' &&
     tidalTitles[view.index]===view.label;
 }
-function hangTide(view) {
+async function hangTide(view,born) {
   const now=new Date(), minute=config.previewMinute ?? (now.getHours()*60+now.getMinutes());
-  if (painted===view.item && (view.paused || lastMinute===minute)) return true;
+  const date=view.edition || view.previewDate || [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+  const frame=monthly(view)?date+(view.sails?.length?' / '+view.sails.join(','):''):JSON.stringify([date,minute,view.weather]);
+  if (painted===view.item && (view.paused || lastFrame===frame)) return true;
   const ctx=canvas.getContext('2d');
   ctx.save();
   try {
-    (view.collection==='Painted hours'?drawWeather:drawTidelands)(canvas,view.index,minute);
+    const start=Date.now();
+    let longest=0,turn=start;
+    if(monthly(view))drawMonth(canvas,date,view.sails);
+    else if(view.collection==='Painted hours'){
+      const season=almanac(date,minute,view.weather);
+      if(typeof document.createElement==='function'){
+        const page=document.createElement('canvas');
+        page.width=1920;page.height=1080;
+        page.getContext('2d',{willReadFrequently:true});
+        try{
+          const layers=weatherLayers(page,view.index,minute,season);
+          turn=Date.now();
+          while(!layers.next().done){
+            if(Date.now()-turn<14)continue;
+            longest=Math.max(longest,Date.now()-turn);
+            await new Promise(resolve=>setTimeout(resolve,4));
+            if(born!==epoch || document.hidden || current.item!==view.item ||
+                (painted===view.item && (current.paused || noteId || selecting)))return null;
+            turn=Date.now();
+          }
+          ctx.drawImage(page,0,0);
+        }finally{page.width=page.height=0}
+      }else drawWeather(canvas,view.index,minute,season);
+    }else drawTidelands(canvas,view.index,minute);
+    drawSlice=Math.max(longest,Date.now()-turn);
+    drawMs=Date.now()-start;
+    lastFrame=frame;
     lastMinute=minute;
     return true;
   } catch (_) {
@@ -298,15 +330,15 @@ function hangTide(view) {
 }
 async function artwork(key) {
   if (pending) return;
-  if (painted === key) {
-    if (!livingPrint(current) || selecting || noteId || hangTide(current)) return;
-  }
+  if (painted === key && (!livingPrint(current) || selecting || noteId)) return;
   // A picture that would not load stays off the wall for a while. The last one keeps hanging.
   if (failed === key && Date.now() < retryAt) return;
   const born = epoch;
   pending = key;
   try {
-    if (!livingPrint(current) || !hangTide(current)) {
+    const rendered=livingPrint(current) && await hangTide(current,born);
+    if(rendered===null)return;
+    if (!rendered) {
       await renderers[key.startsWith('print:') ? 'print' : 'photo'](key, born);
     }
     if (born !== epoch || document.hidden) return;
@@ -332,7 +364,26 @@ function clearCard() {
   noteId = null;
   card.hidden = true;
 }
+let menu=null;
+function wallMenu(step){
+  if(!current || painted!==current.item)return hideInfo();
+  const options=[
+    [current.kept?'Release artwork':'Keep on wall','keep',!current.kept],
+    ['Love','rate','love'],['More like this','rate','more'],['Less often','rate','less'],
+    ['Never show','rate','hide'],['Clear rating','rate','normal']
+  ];
+  if(current.loved)options.push([current.favorites?'Stop favorites':'Play favorites','favorites',!current.favorites]);
+  const index=((menu?menu.index+step:0)+options.length)%options.length;
+  const [title,action,value]=options[index];
+  menu={index,action,value,item:current.item};
+  clearTimeout(infoTimer);
+  $('h1').textContent='‹   '+title+(value===current.rating?'  ✓':'')+'   ›';
+  $('#keys').textContent='← →  Choose     ·     OK  Apply     ·     Back  Cancel';
+  $('#diagnostics').textContent=current.label||current.collection;
+  infoTimer=setTimeout(hideInfo,12000);
+}
 function hideInfo() {
+  menu=null;
   clearTimeout(infoTimer);
   info.hidden = true;
 }
@@ -340,11 +391,14 @@ function showInfo() {
   clearTimeout(infoTimer);
   const print = current && current.item.startsWith('print:') && prints[Number(current.item.slice(6))];
   $('h1').textContent = print ? print[0] : current ? current.label || current.collection : 'Afterglow';
-  $('#keys').textContent = '← →  Artwork     ·     ↑ ↓  Collections     ·     OK  '+(current && current.paused ? 'Resume' : 'Pause');
+  menu=null;
+  $('#keys').textContent = '↓  Keep & rate     ·     ↑  Collections     ·     OK  '+(current && current.paused ? 'Resume' : 'Pause');
   const position = current ? (current.index+1)+' of '+current.count : '';
   let line = status;
   if (status === 'Connected') {
     line = (current ? current.collection+'   ·   ' : '') + position + (current && current.paused ? '   ·   Paused' : '');
+    if(current && current.kept) line+='   ·   Kept';
+    if(current && current.rating && current.rating!=='normal')line+='   ·   '+({love:'Loved',more:'More like this',less:'Less often'}[current.rating]||'');
     if (current && failed === current.item) line = 'This picture would not load. The last one stays up.';
   }
   $('#diagnostics').textContent = line;
@@ -402,6 +456,7 @@ function hung(view) {
 function update(view, command) {
   if (selecting && current && current.collections[cursor] !== view.collections[cursor]) closePicker();
   if (confirmed && confirmed !== view.item) closePicker();
+  if(menu && menu.item!==view.item)hideInfo();
   current = view;
   illuminate();
   if (command.action === 'select' && choosing === command.collection) {
@@ -454,7 +509,7 @@ function dim(value) {
 }
 function report() {
   return {action:'report', lamp, texture:$('#relief').hidden ? 0 : texture, brightness, client, sequence:++sequence, visible:!document.hidden,
-          livingItem:painted, livingMinute:current && painted===current.item && livingPrint(current)?lastMinute:null,
+          ...(current && livingPrint(current)?{drawMs,drawSlice}:{}),livingItem:painted, livingMinute:current && painted===current.item && livingPrint(current)?lastMinute:null,
           showing:noteId || (painted ? 'art' : null)};
 }
 async function sync(action) {
@@ -481,7 +536,7 @@ async function sync(action) {
       $('#boost').style.opacity = String(Math.max(0,glow-1));
       $('#relief').style.opacity = String(texture/200);
       update(view, command);
-      if (['next','previous','pause','resume'].includes(command.action) && !noteId && !selecting) showInfo();
+      if (['next','previous','pause','resume','rate','keep','favorites'].includes(command.action) && !noteId && !selecting) showInfo();
     }
   } catch (error) {
     if (born === epoch && !document.hidden) {
@@ -521,6 +576,15 @@ document.addEventListener('keydown', event => {
   }
   if (!current) return showInfo();
   if (choosing) return;
+  if(menu){
+    if(k===13){
+      const {action,value,item}=menu;
+      hideInfo();
+      if(item===painted && item===current.item)sync({action,value,item});
+    }else wallMenu(k===37||k===38?-1:1);
+    return;
+  }
+  if(k===40 && !info.hidden && current.rating && !selecting)return wallMenu(0);
   if (k === 38 || k === 40) {
     const list = current.collections;
     if (!selecting) {

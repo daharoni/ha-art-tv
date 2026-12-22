@@ -126,3 +126,9 @@ Sixteen waterfronts move from quiet water and bright sails through a squall to t
 ## Painted hours
 
 Three original clock-driven paintings in `tv/weather.js`. In *A bell in the fog* the sun slips over the arches of a viaduct. *Sails after rain* breaks reflected sails into small streaks of color. *Where the river bends* scatters lilies between the banks. Each minute the TV paints the sky and shoreline, reflects the banks in broken horizontal strips and samples the colors for 49,000 seeded brush marks. The arrangement holds as the light shifts. Rebuild the 1920 × 1080 fallback editions with `node tools/painted-hours.cjs` and @napi-rs/canvas.
+
+The almanac in `tv/calendar.js` aligns the light with local sunrise and sunset. Seasonal change is strongest in *Where the river bends*. The water drops in summer, lilies bloom in spring and autumn warms the foliage. Local weather shapes the air and reflections.
+
+### The monthly canvas
+
+The fourth work in Painted hours begins with angular shores, translucent planes of light and a round sun. Each date adds strokes from a fixed sequence. Sails appear offshore and mooring posts on the quay. The length of each month determines the pace, including leap February. The fallback still shows the end of December 2026. Run `node tests/weather.cjs` to check the solar anchors and repeatability.

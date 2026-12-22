@@ -17,7 +17,7 @@ const read=f=>fs.readFileSync(f,'utf8');
       }else images[item]=fs.readFileSync(folder+'/'+file,'base64');
     }
   }
-  const scripts=['coast','tidelands','weather','app'].map(name=>read('tv/'+name+'.js')).join('\n');
+  const scripts=['coast','tidelands','calendar','weather','app'].map(name=>read('tv/'+name+'.js')).join('\n');
   const tv=read('tv/index.html').split('<script src="settings.js">')[0]+
     '<script>window.screenConfig={base:"",key:"studio",room:"living",get previewMinute(){return window.studioMinute}}; window.fetch=parent.previewFetch;'+
     scripts+'\nwindow.refreshWall=()=>sync();</script></body></html>';

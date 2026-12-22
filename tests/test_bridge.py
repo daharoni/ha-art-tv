@@ -47,6 +47,108 @@ class Bridge(unittest.TestCase):
         self.assertEqual(response.status,code)
         return json.loads(body) if response.getheader('Content-Type')=='application/json' else body
 
+    def test_find_and_hang(self):
+        book=self.request('control/living',data=dict(action='catalog'))['works']
+        self.assertEqual(len(book),4)
+        art=next(w for w in book if w['title']=='Art')
+        self.assertFalse(art['public'])
+        self.assertNotIn('works',self.request('control/living'))
+        self.request('tv/living','living-test',dict(action='catalog'),code=400)
+        hang=dict(action='hang',item=art['item'])
+        self.request('tv/living','living-test',hang,code=400)
+        data=self.request('control/living',data=hang)
+        self.assertTrue(data['kept'])
+        self.assertEqual(data['label'],'Art')
+        self.request('control/living',data=dict(action='rate',item=art['item'],value='hide'))
+        self.request('control/living',data=hang,code=400)
+        self.assertNotEqual(self.request('control/living')['item'],art['item'])
+
+    def test_household_sail(self):
+        groups={**self.http.library[0],'Painted hours':['a','b','c','d']}
+        s=self.http.screens['family']
+        s.command(dict(action='canvas'),groups,True)
+        today=server.datetime.date.today().isoformat()
+        add=dict(action='sail',date=today,item='d',value=True)
+        s.command(add,groups,True)
+        s.command(add,groups,True)
+        self.assertEqual(s.sails,[today])
+        server.save_rooms(self.http.choices,self.http.screens,groups)
+        self.assertEqual(server.load_rooms(self.http.choices,groups)['family'].sails,[today])
+        s.command(dict(add,value=False),groups,True)
+        self.assertEqual(s.sails,[])
+        s.command(dict(action='canvas',month='2024-01'),groups,True)
+        with self.assertRaises(ValueError):
+            s.command(add,groups,True)
+
+    def test_keep_and_rate(self):
+        def cmd(**data):
+            return self.request('control/living', data=data)
+        s=self.http.screens['living']
+        item=cmd()['item']
+        cmd(action='interval',seconds=90)
+        cmd(action='pause')
+        cmd(action='keep',item=item,value=True)
+        with patch.object(server.time,'monotonic',return_value=s.changed+120):
+            self.assertEqual(cmd()['item'],item)
+        self.assertFalse(cmd()['paused'])
+        cmd(action='rate',item=item,value='love')
+        loaded=server.load_rooms(self.http.choices,self.http.library[0])['living']
+        self.assertTrue(loaded.kept)
+        self.assertEqual(loaded.interval,90)
+        self.assertEqual(loaded.ratings,{item:'love'})
+        subset={server.BUILTIN:['print:1']}
+        partial=server.load_rooms(self.http.choices,subset)
+        server.save_rooms(self.http.choices,partial,subset)
+        self.assertEqual(server.load_rooms(self.http.choices,self.http.library[0])['living'].ratings,{item:'love'})
+        self.assertFalse(self.request('control/family')['loved'])
+        self.assertFalse(cmd(action='next')['kept'])
+        self.request('control/living',data=dict(action='rate',item=item,value='hide'),code=400)
+        self.assertTrue(cmd(action='favorites')['favorites'])
+        self.assertFalse(cmd(action='favorites',value=False)['favorites'])
+        self.assertEqual(cmd(action='favorites')['item'],item)
+        self.assertEqual(cmd(action='next')['item'],item)
+        self.assertFalse(cmd(action='rate',item=item,value='hide')['favorites'])
+        for _ in range(5):
+            self.assertNotEqual(cmd(action='next')['item'],item)
+        self.assertFalse(cmd(action='restore',item=item)['preferences'])
+
+    def test_hidden_and_shuffle(self):
+        groups=self.http.library[0]
+        s=self.http.screens['living']
+        s.command(dict(action='shuffle',collections=list(groups)),groups,True)
+        key=s.view(groups)['item']
+        with patch('server.save_rooms',side_effect=OSError):
+            self.request('control/living',data=dict(action='rate',value='hide',item=key),code=503)
+        self.assertEqual(s.view(groups)['item'],key)
+        self.assertFalse(s.ratings)
+        s.command(dict(action='rate',value='hide',item=key),groups,False)
+        for step in [1]*12+[-1]*5:
+            s.move(groups,step)
+            self.assertNotEqual(s.view(groups)['item'],key)
+
+    def test_weather_and_edition(self):
+        sky=dict(action='weather',condition='fog',sunrise=401,sunset=1005)
+        self.request('tv/living','living-test',sky,code=400)
+        self.request('control/living',data=dict(sky,sunset=True),code=400)
+        self.request('control/living',data=sky)
+        self.assertEqual(self.request('tv/living','living-test')['weather']['condition'],'fog')
+        s=self.http.screens['living']
+        with patch.object(server.time,'monotonic',return_value=s.sky_until+1):
+            self.assertIsNone(self.request('control/living')['weather'])
+        groups={**self.http.library[0],'Painted hours':['a','b','c','d']}
+        s.command(dict(action='canvas',month='2024-02'),groups,True)
+        self.assertTrue(s.kept)
+        self.assertEqual(s.edition,'2024-02-29')
+        server.save_rooms(self.http.choices,self.http.screens,groups)
+        loaded=server.load_rooms(self.http.choices,groups)['living']
+        self.assertEqual(loaded.edition,s.edition)
+        loaded.command(dict(action='pause'),groups,True)
+        loaded.command(dict(action='keep',item='d',value=False),groups,True)
+        self.assertFalse(loaded.paused)
+        self.assertIsNone(loaded.edition)
+        with self.assertRaises(ValueError):
+            loaded.command(dict(action='canvas',month='2999-12'),groups,True)
+
     def test_shuffle(self):
         groups = {'A':['a','b'],'B':['c','d','e'],'C':['z']}
         s = server.Screen()

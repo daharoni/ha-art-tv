@@ -453,3 +453,37 @@ script:
           entity_id: "{{ ['sensor.afterglow_' ~ destination, 'sensor.afterglow_gallery'] }}"
       - *confirmed
       - *finish
+
+# Only these three public sky values cross the bridge. No TV power actions.
+automation:
+  - id: afterglow_local_sky
+    alias: Afterglow · Local sky
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: "/10"
+      - trigger: homeassistant
+        event: start
+      - trigger: state
+        entity_id: weather.forecast_home_2
+        to: null
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ has_value('weather.forecast_home_2') and
+             state_attr('sun.sun','next_rising') is not none and
+             state_attr('sun.sun','next_setting') is not none }}
+    actions:
+      - variables:
+          sky: >-
+            {% set rise = as_local(as_datetime(state_attr('sun.sun','next_rising'))) %}
+            {% set setting = as_local(as_datetime(state_attr('sun.sun','next_setting'))) %}
+            {{ dict(action='weather', condition=states('weather.forecast_home_2'),
+                    sunrise=rise.hour*60+rise.minute, sunset=setting.hour*60+setting.minute) }}
+      - repeat:
+          for_each: [living, family]
+          sequence:
+            - action: rest_command.afterglow
+              data:
+                room: "{{ repeat.item }}"
+                command: "{{ sky }}"

@@ -10,6 +10,7 @@ const covers = new Map([['Pacific coast','coast'],['Modern masters','modern'],
   ['Sunday by the river', 'sunday'],
   ['Color and form', 'hills'], ['Tidelands','tidelands'], ['Paper tides','paper'],
   ['Water and Weather','weather'],['Painted hours','hours']]);
+const ratings={love:'Love',more:'More like this',less:'Less often',hide:'Never show',normal:'Clear rating'};
 const periods=[['morning','7 am'],['day','10 am'],['evening','6 pm'],['night','10 pm']];
 const effects=[['glow','Picture light'],['texture','Paint texture'],['direction','Direction'],['warmth','Warmth'],['spread','Spread']];
 function lightLabel(key,value){
@@ -103,6 +104,44 @@ class AfterglowCard extends HTMLElement {
         #list{grid-auto-rows:minmax(78px,1fr)}
         header{min-height:124px;gap:5px}
       }
+      #pinRow,#marks,#archive,#library .entry{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+      #pinRow button{flex:1;padding:6px;min-height:36px;background:#17373b;color:inherit;border:1px solid #fff6}
+      #pinRow [aria-pressed=true],#marks [aria-pressed=true],#favorites[aria-pressed=true]{background:#f4b975;color:#132f34}
+      #finder{width:min(1020px,96%);padding:0 18px 18px}
+      #finder>div:first-of-type{position:sticky;top:0;z-index:1;background:#193b40;padding:14px 0}
+      #finder .top button{margin-left:auto}
+      #finder input,#finder select{font:15px system-ui;border:0;border-radius:9px;padding:10px;color:#12353a;background:#fff4dc;min-width:0}
+      #finder input{flex:1}
+      #finder .tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}
+      #finder select{max-width:100%}
+      #found{color:#e6c69e;font-size:14px}
+      #plates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(188px,100%),1fr));gap:12px}
+      #plates button{display:flex;flex-direction:column;width:100%;max-width:360px;text-align:left;overflow:hidden;
+        padding:0 0 10px;background:#0e2a2f;color:inherit;border-radius:10px;font:17px/1.2 Georgia,serif}
+      #plates b{display:block;width:100%;aspect-ratio:16/9;background:#31525a center/cover}
+      #plates span,#plates small{padding:0 10px}
+      #plates small{margin:9px 0 5px;color:#fac588;font-size:10px}
+      #plates [aria-pressed=true]{box-shadow:0 0 0 2px #fac588}
+      #sail{background:#f4b975;margin-top:10px}
+      @container(max-width:530px){
+        #plates{grid-template-columns:1fr 1fr}
+        #plates button{font-size:15px}
+        #finder .tools>*{width:100%;flex:auto}
+      }
+      #library{width:min(600px,96%);padding:20px}
+      #library h2{margin:0 0 12px}
+      #library h3{font:23px Georgia,serif;margin:16px 0 10px}
+      #library p{font-size:14px;color:#ceded7}
+      #library button,#archive select{font-size:14px;padding:8px 12px}
+      #library .entry{padding:9px 0;border-top:1px solid #fff3;font-size:14px}
+      #library .entry span{flex:1;overflow-wrap:anywhere}
+      #archive select{color:#17373b;max-width:100%}
+      #sky{color:#f4d8a6;font-size:13px}
+      @media(max-height:790px){
+        #light input[type=range]{height:32px}
+        header{gap:5px}
+        #light span{font-size:12px}
+      }
       #light{padding:var(--gap)}
       #light label{font:20px Georgia,serif}
       #light output,dialog output{font:14px system-ui;color:#f6c58f;margin-left:8px}
@@ -145,7 +184,9 @@ class AfterglowCard extends HTMLElement {
               <option value="900">15 minutes</option><option value="1800">30 minutes</option>
               <option value="3600">1 hour</option><option value="10800">3 hours</option>
             </select>
-          </div></header>
+          </div>
+          <div id="pinRow" hidden><button id="keep">Keep on wall</button><button id="book">♡ Art book</button></div>
+          </header>
           <div id="light" hidden>
             <div id="brightness">
             <label for="level">Art brightness</label><output for="level"></output>
@@ -162,12 +203,33 @@ class AfterglowCard extends HTMLElement {
           </div>
         </aside>
         <article>
-          <div id="mix"><h2>Collections</h2><button id="editMix">Shuffle</button>
+          <div id="mix"><h2>Collections</h2><button id="browse" hidden>Find art</button><button id="editMix">Shuffle</button>
           <div id="mixTools" hidden><button id="all">Select all</button><button id="playMix">Play shuffle</button></div>
           </div>
           <div id="mixHint" role="status" hidden></div>
           <div id="list"></div>
         </article>
+        <dialog id="finder" aria-label="Find art">
+          <div><div class="top"><h2>Find art</h2><button>Close</button></div>
+            <div class="tools"><input aria-label="Search art" type="search" placeholder="Title, artist or collection">
+              <select aria-label="Filter artwork" id="filter"></select></div>
+            <div id="found" role="status"></div></div>
+          <div id="plates"></div>
+        </dialog>
+        <dialog id="library" aria-label="Art book"><button>Close</button>
+          <small id="bookRoom"></small><h2 id="bookTitle"></h2>
+          <div id="marks">${Object.entries(ratings).map(([v,label])=>`<button data-mark="${v}">${label}</button>`).join('')}</div>
+          <p>Love saves a favorite. More like this marks a direction for future additions. Choose one rating per work.</p>
+          <button id="favorites">Play favorites</button>
+          <h3>The monthly canvas</h3>
+          <div id="archive"><select aria-label="Canvas edition" id="edition"></select><button id="hangMonth">Keep on wall</button></div>
+          <p>This month gains new brushwork each day. Earlier months hang as finished paintings. Release to resume rotation.</p>
+          <button id="sail" hidden></button>
+          <p id="sailHint" hidden>A little boat marks today in this room’s painting. It stays in the finished edition.</p>
+          <div id="sky"></div>
+          <h3>My choices</h3><div id="choices"></div>
+          <button id="export">Save shortlist</button>
+        </dialog>
         <dialog id="post" aria-label="House post"><button>Close</button>
           <form><div class="top"><div><small>House post</small><h2 id="to"></h2></div><img id="stamp" alt=""></div>
             <textarea aria-label="Postcard message" rows="2" placeholder="Pancakes are ready…" maxlength="120"></textarea>
@@ -194,13 +256,47 @@ class AfterglowCard extends HTMLElement {
         </dialog>
       </section>`;
     const q=this.el;
-    for(const [trigger,id] of [['compose','post'],['daily','schedule']]){
+    q('#export').onclick=()=>{
+      const picks=this.frame.preferences.map(({title,collection,rating})=>({title,collection,rating}));
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([JSON.stringify(picks,null,2)],{type:'application/json'}));
+      link.download='afterglow-'+this.room+'.json';
+      link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    };
+    q('#finder input').oninput=q('#filter').onchange=()=>this.findArt();
+    q('#sail').onclick=()=>{
+      const {item,today,sails}=this.frame;
+      this.curate({action:'sail',date:today,item,value:!sails.includes(Number(today.slice(-2)))});
+    };
+    q('#keep').onclick=()=>this.curate({action:'keep',value:!this.frame.kept,item:this.frame.item});
+    q('#favorites').onclick=()=>this.curate({action:'favorites',value:!this.frame.favorites});
+    q('#hangMonth').onclick=()=>this.curate({action:'canvas',month:q('#edition').value});
+    q('#marks').onclick=e=>{
+      const value=e.target.dataset.mark,item=this.bookItem;
+      if(!value||item!==this.frame?.item)return;
+      if(value==='hide'&&!window.confirm('Skip this work in this room? You can restore it in My choices.'))return;
+      this.curate({action:'rate',value,item});
+    };
+    for(const [trigger,id] of [['compose','post'],['daily','schedule'],['book','library'],['browse','finder']]){
       const modal=q('#'+id);
       const feedback=q('#feedback');
       q('#'+trigger).onclick=()=>{
         feedback.textContent='';
         modal.append(feedback);
+        if(id==='library'){
+          this.bookItem=this.frame?.item;
+          const now=new Date();
+          q('#edition').replaceChildren(new Option('This month · evolving',''));
+          for(let i=1;i<=24;i++){
+            const m=new Date(now.getFullYear(),now.getMonth()-i,1);
+            const key=m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0');
+            q('#edition').add(new Option(m.toLocaleDateString(undefined,{month:'long',year:'numeric'}),key));
+          }
+          q('#edition').value=this.frame?.edition?.slice(0,7)||'';
+          this.render();
+        }
         modal.showModal();
+        if(id==='finder')this.openFinder();
       };
       modal.onclose=()=>q('nav').after(feedback);
       modal.querySelector('button').onclick=()=>modal.close();
@@ -295,7 +391,7 @@ class AfterglowCard extends HTMLElement {
   // Read through HA itself while that sensor lacks the new fields.
   async refreshLight(force=false){
     const room=this.room;
-    if(!this.ha||!room||document.hidden||!this.isConnected) return;
+    if((this.busy==='curate'&&!force)||!this.ha||!room||document.hidden||!this.isConnected) return;
     const sensor=this.ha.states['sensor.afterglow_brightness_'+room];
     if(!sensor) return;
     if(!force&&this.reading===room) return;
@@ -315,6 +411,127 @@ class AfterglowCard extends HTMLElement {
         if(this.room===room&&this.isConnected) this.render();
       }
     }
+  }
+  async openFinder(){
+    const q=this.el,room=this.room,ticket=this.searchTicket=(this.searchTicket||0)+1;
+    this.catalog=[];
+    q('#finder input').value='';
+    q('#filter').replaceChildren(new Option('All collections',''),new Option('♥ Favorites','love'),
+      ...this.names.map(n=>new Option(n,'group:'+n)));
+    q('#found').textContent='Opening the gallery…';
+    q('#plates').replaceChildren();
+    q('#finder').scrollTop=0;
+    try{
+      const {response}=await this.ha.callWS({type:'call_service',domain:'rest_command',service:'afterglow',
+        service_data:{room,command:{action:'catalog'}},return_response:true});
+      if(ticket!==this.searchTicket||room!==this.room||!q('#finder').open)return;
+      if(response?.status!==200||!Array.isArray(response.content?.works))throw Error();
+      // Older Yellow installations serve some museum albums from the user
+      // directory. Match only titles in the public index, never request a
+      // personal image or publish a new thumbnail from the bridge.
+      if(response.content.works.some(w=>!w.public) && !this.publicTitles){
+        try{
+          const file=await fetch('/local/afterglow/folio-index.json');
+          if(file.ok)this.publicTitles=await file.json();
+        }catch{ /* Title-only entries still work offline. */ }
+      }
+      if(ticket!==this.searchTicket||room!==this.room||!q('#finder').open)return;
+      this.catalog=response.content.works;
+      this.findArt();
+    }catch{if(ticket===this.searchTicket)q('#found').textContent='Could not load the gallery. Close and try again.'}
+  }
+  findArt(){
+    const q=this.el,filter=q('#filter').value;
+    const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const words=fold(q('#finder input').value).trim().split(/\s+/);
+    const works=this.catalog.filter(w=>w.rating!=='hide'&&(!filter||
+      (filter==='love'?w.rating==='love':filter==='group:'+w.collection))&&
+      words.every(word=>fold(w.title+' '+w.collection).includes(word)));
+    q('#found').textContent=works.length?works.length+' available · Choose a work to keep it in the '+this.rooms[this.room].name.toLowerCase()+'.':'No matches. Hidden works can be restored in Art book.';
+    q('#plates').replaceChildren(...works.map(w=>{
+      const b=document.createElement('button'),plate=document.createElement('b');
+      const label=document.createElement('span'),group=document.createElement('small');
+      const cover=covers.get(w.collection);
+      const titles=this.publicTitles?.[cover];
+      const matched=Array.isArray(titles)&&titles.length===w.count&&titles[w.index]===w.title.normalize('NFC');
+      if((w.public||matched)&&cover){
+        plate.style.backgroundImage='url(/local/afterglow/folio-'+cover+'.jpg)';
+        plate.style.backgroundSize='100% '+w.count*100+'%';
+        plate.style.backgroundPosition='center '+100*w.index/Math.max(1,w.count-1)+'%';
+      }
+      label.textContent=w.title;
+      group.textContent=(w.rating==='love'?'♥ ':'')+w.collection;
+      b.setAttribute('aria-pressed',String(w.item===this.frame?.item));
+      b.append(plate,group,label);
+      b.onclick=()=>this.curate({action:'hang',item:w.item});
+      return b;
+    }));
+    q('#finder').scrollTop=0;
+  }
+  async curate(command){
+    if(this.busy)return;
+    const room=this.room,q=this.el;
+    this.busy='curate';
+    q('#feedback').textContent='';
+    this.render();
+    try{
+      ++this.lightTicket;
+      this.reading=null;
+      const {response}=await this.ha.callWS({type:'call_service',domain:'rest_command',
+        service:'afterglow',service_data:{room,command},return_response:true});
+      if(response?.status!==200 || !response.content?.item)throw Error();
+      this.lightCache[room]=response.content;
+      this.bookItem=response.content.item;
+      if(['canvas','favorites','hang'].includes(command.action)){
+        this.mixDraft=null;
+        q('#library').close();
+        q('#finder').close();
+      }
+    }catch{
+      q('#feedback').textContent='Could not apply this choice. Check the current work and hidden works.';
+      await this.refreshLight(true);
+    }finally{this.busy=null;this.render()}
+  }
+  renderBook(frame,visible){
+    const q=this.el;
+    this.frame=frame;
+    q('#browse').hidden=!frame?.item;
+    q('#browse').disabled=!!this.busy;
+    const liveMonth=frame?.today&&!frame.edition&&Array.isArray(frame.sails);
+    q('#sail').hidden=q('#sailHint').hidden=!liveMonth;
+    q('#sail').disabled=!!this.busy;
+    if(liveMonth)q('#sail').textContent=frame.sails.includes(Number(frame.today.slice(-2)))?'Take back today’s sail':'Mark today with a sail';
+    q('#pinRow').hidden=!frame?.item;
+    q('#keep').disabled=!!this.busy||!visible||!frame?.item;
+    q('#keep').textContent=frame?.kept?'Release':'Keep on wall';
+    q('#keep').setAttribute('aria-pressed',String(!!frame?.kept));
+    q('#book').disabled=!!this.busy;
+    q('#book').textContent=frame?.rating==='love'?'♥ Art book':'♡ Art book';
+    q('#bookRoom').textContent=this.rooms[this.room].name;
+    const stale=this.bookItem!==frame?.item;
+    q('#bookTitle').textContent=stale?'The wall changed. Reopen to rate.':frame?.label||frame?.collection||'Art book';
+    for(const b of q('#marks').children){
+      b.disabled=!!this.busy||!visible||stale||!frame?.item;
+      b.setAttribute('aria-pressed',String(b.dataset.mark===frame?.rating&&frame.rating!=='normal'));
+    }
+    q('#favorites').textContent=frame?.favorites?'Stop favorites':'Play favorites';
+    q('#favorites').disabled=!!this.busy||!frame?.loved;
+    q('#favorites').setAttribute('aria-pressed',String(!!frame?.favorites));
+    q('#hangMonth').disabled=!!this.busy||!frame?.item;
+    q('#sky').textContent=frame?.weather?'Painted hours · Local sky · '+frame.weather.condition:'Painted hours · Seasonal sky';
+    const entries=frame?.preferences||[],key=JSON.stringify([this.room,entries,!!this.busy]);
+    if(this.bookKey===key)return;
+    this.bookKey=key;
+    q('#choices').replaceChildren(...entries.map(entry=>{
+      const row=document.createElement('div'),text=document.createElement('span'),button=document.createElement('button');
+      row.className='entry';
+      text.textContent=ratings[entry.rating]+' · '+entry.title;
+      button.textContent='Undo';button.disabled=!!this.busy;
+      button.onclick=()=>this.curate({action:'restore',item:entry.item});
+      row.append(text,button);return row;
+    }));
+    q('#export').hidden=!entries.length;
+    if(!entries.length)q('#choices').textContent='No ratings in this room yet.';
   }
   async run(action,data) {
     if(this.busy) return;
@@ -341,7 +558,7 @@ class AfterglowCard extends HTMLElement {
         this.mixDraft=null;
         if(this.lightCache[this.room]) this.lightCache[this.room].shuffle=data.collections||[];
       }
-      if(action==='shuffle'||action==='collection'||
+      if(action==='shuffle'||action==='collection'||action==='playback'||
          (action==='brightness'&&!this.ha.states['sensor.afterglow_brightness_'+this.room]?.attributes.levels))
         await this.refreshLight(true);
     } catch(error) {
@@ -368,6 +585,7 @@ class AfterglowCard extends HTMLElement {
     const live=states['sensor.afterglow_'+this.room], gallery=states['sensor.afterglow_gallery'];
     const a=live?.attributes||{}, g=gallery?.attributes||{}, tv=states[room.tv]?.state;
     const ready=['visible','idle'].includes(live?.state), visible=!!room.tv&&live?.state==='visible';
+    this.renderBook(frame,visible);
     const lighting=states['sensor.afterglow_brightness_'+this.room];
     const level=Number(lighting?.state), auto=lighting?.attributes.light==='auto';
     const resume=states['input_boolean.afterglow_auto_resume']?.state;
@@ -413,7 +631,7 @@ class AfterglowCard extends HTMLElement {
     q('#resume').textContent=resume==='on'?'On':'Off';
     q('#resume').setAttribute('aria-pressed',String(resume==='on'));
     const canLaunch=['on','playing','paused','idle'].includes(tv);
-    const title=a.collection||'';
+    const title=frame?.item?frame.collection:a.collection||'';
     const minute=frame?.living_minute;
     const clock=Number.isInteger(minute)&&visible&&frame.collection===title
       ? ' · Drawn '+[Math.floor(minute/60),minute%60].map(n=>String(n).padStart(2,'0')).join(':'):'';
@@ -437,6 +655,8 @@ class AfterglowCard extends HTMLElement {
       ? [g.label,(g.index+1)+' of '+g.count].filter(Boolean).join(' · '):'';
     q('#open').disabled=!!this.busy||launch||!ready||(!canLaunch&&!this.wake)||visible;
     q('#open').textContent=waking?'Turning on…':this.wake?'Turn on & open Afterglow':launch?'Opening…':visible?'On display':'Launch on TV';
+    if(visible&&frame?.item&&frame.count)q('#title').textContent=[frame.label,(frame.index+1)+' of '+frame.count].filter(Boolean).join(' · ');
+    if(visible&&frame?.edition)q('#title').textContent='The monthly canvas · '+frame.edition.slice(0,7);
     const mix=this.lightCache[this.room]?.shuffle;
     const available=Array.isArray(mix)&&names.length>=2;
     this.names=names;

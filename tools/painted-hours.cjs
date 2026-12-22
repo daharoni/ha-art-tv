@@ -10,3 +10,6 @@ draw.weatherTitles.forEach((title,index)=>{
   ctx.restore();
   fs.writeFileSync(dir+'/0'+(index+1)+' '+title+'.jpg',scene.toBuffer('image/jpeg',94));
 });
+const drawMonth=vm.runInNewContext(fs.readFileSync('tv/calendar.js','utf8')+'\ndrawMonth');
+drawMonth(scene,'2026-12-31');
+fs.writeFileSync(dir+'/04 The monthly canvas.jpg',scene.toBuffer('image/jpeg',94));

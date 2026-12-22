@@ -14,7 +14,31 @@ button:hover,select:hover{background:#30575b}button:focus-visible{outline:2px so
 label{gap:8px;margin:14px 0}input[type=range]{min-width:0;width:48%;margin-left:auto}output{font-variant-numeric:tabular-nums;color:#ecc48a;min-width:38px;text-align:right}
 p{font-size:14px;line-height:1.55;color:#b9d1ca}section{border-top:1px solid #ffffff29;padding:18px 0}#caption{margin:22px 0}
 #caption h2{margin:8px 0}#caption button{font-size:20px}#caption div{flex:1}
-#clock{width:65%} #time{min-width:50px}
+#clock,#day{width:auto;flex:1}
+#year{background:#204249;color:inherit;border:none;border-radius:8px;padding:8px}
+#date{min-width:120px}#months{display:flex;justify-content:space-between;font-size:12px;color:#f4d59c}
+#months button{background:transparent;padding:5px 2px;border:none}
+#tide{padding-bottom:0}
+#tide h2{font-size:20px}
+#tide label{margin:9px 0}
+#months{gap:3px;flex-wrap:wrap}
+#months button{flex:1 0 14%;font-size:13px}
+#intro{margin:0 0 14px}
+#tide:not([hidden])+#intro{display:none}
+#months button:hover,#months .active{color:#142c32;background:#f4c788}
+#editions{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:12px}
+#editions button{padding:0;overflow:hidden;background:#193941;font:15px/2 Georgia,serif}
+#editions button[aria-pressed=true]{box-shadow:0 0 0 2px #efbd84}
+#editions canvas{width:100%;display:block}
+#shortcuts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 16px}
+#shortcuts button{padding:8px;font-size:14px}
+#shortcuts button[aria-pressed=true]{background:#f7d0a2;color:#17333c}
+#souvenir .line{flex-wrap:wrap}
+@media(min-width:891px){header{margin-bottom:16px}body{padding:1.8vw 2.5vw}#caption{margin:16px 0}
+main>div{position:sticky;top:12px;align-self:start}#souvenir p{margin:8px 0}}
+@media(max-width:890px){#editions{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:580px){#editions{grid-template-columns:repeat(2,1fr)}#months{flex-wrap:wrap}}
+#weather{max-width:60%} #time{min-width:50px}
 @media(max-width:890px){main{display:block}header small{display:none}h1{font-size:30px}h1 i{font-size:18px}aside{max-width:520px;margin:auto}}
 </style>
 <header><h1>Afterglow <i> &nbsp; Studies in light</i></h1><small>Local preview &nbsp; / &nbsp; 01</small></header>
@@ -22,11 +46,24 @@ p{font-size:14px;line-height:1.55;color:#b9d1ca}section{border-top:1px solid #ff
 <iframe title="Art on the wall"></iframe>
 <div class="line" id="caption"><div><small id="folio"></small><h2 id="title"></h2></div>
 <button id="prev" aria-label="Previous artwork">←</button><button id="next" aria-label="Next artwork">→</button><button id="full">Full screen</button></div>
-<section id="tide"><div class="line"><h2>Coastal time</h2><button id="now">Live</button></div>
-<label>Hour<input id="clock" type="range" min="0" max="1439" step="1"><output id="time"></output></label>
-<p>Move through a day in a few seconds. Live follows the Mac’s clock, one quiet change per minute.</p></section>
+<div id="souvenir" hidden>
+<div class="line"><button id="flag">Mark this day with a sail</button><button id="savePrint">Save this painting</button></div>
+<p>Choose a finished month. These preview sails stay on this page.</p>
+<div id="editions"></div>
+</div>
 </div><aside>
 <div class="line"><h2>Gallery</h2><select aria-label="Collection" id="show"></select></div>
+<div id="shortcuts"><button id="river">River through the year</button><button id="canvasMonth">Monthly canvas</button></div>
+<section id="tide"><div class="line"><h2>A year on the water</h2><button id="now">Live</button></div>
+<div id="calendar">
+<label>Year<input type="number" min="1900" max="2200" id="year"><output id="date"></output></label>
+<input style="width:100%" aria-label="Day of year" id="day" type="range" min="1" max="365">
+<div id="months"></div>
+<label id="forecast">Sky<select id="weather"><option value="">Seasonal</option><option value="sunny">Clear</option><option value="partlycloudy">Broken cloud</option><option value="fog">Morning mist</option><option value="rainy">Rain</option><option value="pouring">Downpour</option></select></label>
+</div>
+<label id="hours">Hour<input id="clock" type="range" min="0" max="1439" step="1"><output id="time"></output></label>
+<p id="seasonHint"></p>
+</section>
 <p id="intro"></p>
 <section><div class="line"><h2>Picture light</h2><input id="lamp" type="checkbox" aria-label="Picture light" checked></div>
 <div id="ranges"></div><p id="hint"></p></section>
@@ -50,17 +87,29 @@ for(const [i,k] of Object.keys(levels).entries()){
   label.append(input,out);q('#ranges').append(label);
 }
 function update(){
+  wall.contentWindow.hideInfo?.();
   const items=bundle.shows[group];
   index=(index+items.length)%items.length;
   q('#show').value=group;q('#title').textContent=items[index].label;
   q('#folio').textContent=group+'   /   '+(index+1)+' of '+items.length;
   const living=['Tidelands','Painted hours'].includes(group);
   q('#tide').hidden=!living;
+  const monthly=group==='Painted hours'&&index===3;
+  q('#souvenir').hidden=!monthly;
+  q('#river').setAttribute('aria-pressed',String(group==='Painted hours'&&index===2));
+  q('#canvasMonth').setAttribute('aria-pressed',String(monthly));
+  if(monthly)editions();
+  q('#calendar').hidden=group!=='Painted hours';
+  q('#hours').hidden=q('#forecast').hidden=monthly;
+  q('#seasonHint').textContent=monthly?'Drag across a month to see the painting take shape. The first day of each month opens a new canvas.':'Live follows your Mac’s clock. This offline study uses imagined weather.';
   const paint=!living && group!=='Paper tides';
   q('#texture').parentNode.hidden=!paint;
   q('#hint').textContent=paint?'Move the lamp left or right to see fine ridges catch the light.':'Smooth prints use the broad light. Try Monet or Van Gogh to see the paint relief.';
-  q('#intro').textContent=living?'Three living prints, drawn from the hour of the day.':group==='Paper tides'?'Four studies in torn paper, ink and the shapes of the shore.':'Study the surface of a painting under a movable lamp.';
+  q('#intro').textContent=group==='Painted hours'?'Three changing landscapes and a monthly painting. Try Where the river bends in spring.':living?'Three living prints, drawn from the hour of the day.':group==='Paper tides'?'Four studies in torn paper, ink and the shapes of the shore.':'Study the surface of a painting under a movable lamp.';
 }
+for(const [key,i] of [['river',2],['canvasMonth',3]])q('#'+key).onclick=()=>{
+  group='Painted hours';index=i;update();refresh();
+};
 q('#show').onchange=e=>{group=e.target.value;index=0;update();refresh()};
 q('#lamp').onchange=refresh;
 q('#prev').onclick=()=>{index--;update();refresh()};
@@ -68,16 +117,86 @@ q('#next').onclick=()=>{index++;update();refresh()};
 q('#full').onclick=()=>wall.requestFullscreen();
 q('#send').onclick=()=>{const text=q('textarea').value.trim();if(text){card={id:String(Date.now()),paper:q('#paper').value,text,until:Date.now()+45000};refresh()}};
 q('#clear').onclick=()=>{card=null;refresh()};
-let live=true;
+let live=true,previewDate;
+const year=q('#year'),day=q('#day'),sky=q('#weather');
+function dateAt(y,m,d){return new Date(Date.UTC(y,m,d))}
+function setDay(d){
+  year.value=d.getUTCFullYear();
+  day.max=dateAt(+year.value,1,29).getUTCMonth()===1?366:365;
+  day.value=1+(d-dateAt(+year.value,0,1))/86400000;
+}
+for(let m=0;m<12;m++){
+  const b=document.createElement('button');
+  b.textContent=dateAt(2024,m,1).toLocaleString('en',{month:'short',timeZone:'UTC'});
+  b.onclick=()=>{live=false;setDay(dateAt(+year.value,m,1));tick();refresh()};
+  q('#months').append(b);
+}
+const marked=new Set();
+function sails(date){
+  return [...marked].filter(d=>d.slice(0,7)===date.slice(0,7)&&d<=date).map(d=>Number(d.slice(-2))).sort((a,b)=>a-b);
+}
+let editionKey='',editionTicket=0;
+function editions(){
+  const render=wall.contentWindow.drawMonth;
+  if(!render||!previewDate||q('#souvenir').hidden)return;
+  const key=year.value+JSON.stringify([...marked]);
+  q('#flag').textContent=marked.has(previewDate)?'Take back this sail':'Mark this day with a sail';
+  if(editionKey!==key){
+    editionKey=key;
+    const ticket=++editionTicket;
+    q('#editions').replaceChildren();
+    const y=Number(year.value);
+    for(let m=0;m<12;m++){
+      const end=dateAt(y,m+1,0),iso=end.toISOString().slice(0,10);
+      const b=document.createElement('button'),canvas=document.createElement('canvas');
+      canvas.width=320;canvas.height=180;
+      b.append(canvas,end.toLocaleDateString('en',{month:'long',timeZone:'UTC'}));
+      b.onclick=()=>{live=false;setDay(end);tick();refresh()};
+      q('#editions').append(b);
+      setTimeout(()=>{
+        if(editionTicket!==ticket)return;
+        canvas.getContext('2d').scale(1/6,1/6);
+        render(canvas,iso,sails(iso));
+      },m*35);
+    }
+  }
+  [...q('#editions').children].forEach((el,i)=>el.setAttribute('aria-pressed',String(i+1===Number(previewDate.slice(5,7)))));
+}
+q('#flag').onclick=()=>{
+  if(!marked.delete(previewDate))marked.add(previewDate);
+  editions();refresh();
+};
+q('#savePrint').onclick=()=>{
+  const page=document.createElement('canvas'),link=document.createElement('a');
+  page.width=1920;page.height=1080;
+  wall.contentWindow.drawMonth(page,previewDate,sails(previewDate));
+  link.download='Afterglow '+previewDate+'.png';
+  link.href=page.toDataURL('image/png');link.click();
+};
+let scrub;
+day.oninput=sky.onchange=year.onchange=()=>{
+  live=false;
+  if(!year.value||!year.checkValidity())year.value=new Date().getFullYear();
+  tick();clearTimeout(scrub);scrub=setTimeout(refresh,80);
+};
 function tick(){
   const d=new Date(),clock=q('#clock');
-  if(live) clock.value=d.getHours()*60+d.getMinutes();
+  if(live){
+    clock.value=d.getHours()*60+d.getMinutes();
+    setDay(dateAt(d.getFullYear(),d.getMonth(),d.getDate()));
+  }
+  day.max=dateAt(+year.value,1,29).getUTCMonth()===1?366:365;
+  const preview=dateAt(+year.value,0,+day.value);
+  previewDate=preview.toISOString().slice(0,10);
+  [...q('#months').children].forEach((b,i)=>b.classList.toggle('active',i===preview.getUTCMonth()));
+  editions();
+  q('#date').textContent=preview.toLocaleDateString('en',{month:'long',day:'numeric',timeZone:'UTC'});
   const mins=Number(clock.value);
   q('#time').textContent=[Math.floor(mins/60),mins%60].map(v=>String(v).padStart(2,'0')).join(':');
   q('#now').textContent=live?'Live ✓':'Live';
   wall.contentWindow.studioMinute=live?null:mins;
 }
-q('#now').onclick=()=>{live=true;tick();refresh()};
+q('#now').onclick=()=>{live=true;sky.value='';tick();refresh()};
 q('#clock').oninput=()=>{live=false;tick();refresh()};
 setInterval(tick,10000);
 window.previewFetch=async(url,options)=>{
@@ -88,11 +207,12 @@ window.previewFetch=async(url,options)=>{
   if(cmd.action==='previous')index--;
   if(cmd.action==='select'){group=cmd.collection;index=0}
   if(['pause','resume'].includes(cmd.action))paused=cmd.action==='pause';
-  if(cmd.action!=='report')update();
+  if(['select','next','previous'].includes(cmd.action))update();
   const items=bundle.shows[group];
   return Response.json({...items[index],index,collection:group,collections:groups,count:items.length,
+    previewDate,sails:previewDate?sails(previewDate):[],weather:sky.value?{condition:sky.value}:null,
     lamp:q('#lamp').checked,levels,brightness:100,paused,acknowledged:accepted,
     note:card&&{...card,ms:card.until-Date.now()}});
 };
-update();wall.onload=tick;wall.srcdoc=bundle.tv;
+update();wall.onload=()=>{tick();refresh()};wall.srcdoc=bundle.tv;
 </script></html>
