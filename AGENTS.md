@@ -1,6 +1,6 @@
 # Afterglow
 
-Build a Home Assistant display app for two Samsung TVs. The living room CU7000 is the test device. The family room QN90H is used every day. Protect normal viewing, especially the Xbox. No additional HDMI hardware is planned. Keep the HA credentials in HA. The LAN bridge can run on an existing computer.
+Build a Home Assistant display app for two Samsung TVs. Test first on the existing 65-inch Samsung CU7000 in the living room. The 75-inch Samsung QN90H Neo QLED is on order for the family room. Validate it separately after delivery. Protect normal viewing, especially the Xbox. No additional HDMI hardware is planned. Keep the HA credentials in HA. The LAN bridge can run on an existing computer.
 
 ## Design test for every feature
 

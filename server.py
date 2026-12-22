@@ -57,6 +57,7 @@ class Screen:
         self.changed = time.monotonic()
         self.note = None
         self.last_seen = None
+        self.report_sequences = {}
         self.showing = None
         self.acknowledged = None
         self.last_note = None
@@ -97,16 +98,31 @@ class Screen:
             return
         elif action == 'ack' and not control:
             if self.note and self.note['id'] == data.get('id'):
-                self.acknowledged = self.note['id']
+                # A quick OK can arrive before the next visibility poll.
+                self.last_shown = self.acknowledged = self.note['id']
                 self.note = None
             return
         elif action == 'clear' and control:
             self.note = None
             return
         elif action == 'report' and not control:
+            # An aborted poll can reach us after the hidden report. Sequence
+            # each page independently so a reload can start again at one.
+            if 'client' in data or 'sequence' in data:
+                client, sequence = data.get('client'), data.get('sequence')
+                if (not isinstance(client, str) or not 1 <= len(client) <= 64
+                        or type(sequence) is not int or sequence < 1):
+                    raise ValueError('Invalid report')
+                if sequence <= self.report_sequences.get(client, 0):
+                    return
+                self.report_sequences.pop(client, None)
+                self.report_sequences[client] = sequence
+                if len(self.report_sequences) > 8:
+                    del self.report_sequences[next(iter(self.report_sequences))]
             self.last_seen = time.monotonic()
             showing = data.get('showing') if data.get('visible') is True else None
-            self.showing = showing if showing in ('art', self.last_note) else None
+            pending = self.note['id'] if self.note else None
+            self.showing = showing if showing in ('art', pending) else None
             if self.showing and self.showing == self.last_note:
                 self.last_shown = self.showing
             return
@@ -124,9 +140,11 @@ class Screen:
                     index=self.index, count=len(items), note=note, acknowledged=self.acknowledged)
 
     def status(self):
-        fresh = self.last_seen is not None and time.monotonic()-self.last_seen < 10
+        age = time.monotonic()-self.last_seen if self.last_seen is not None else None
+        fresh = age is not None and age < 10
         shown = self.showing if fresh else None
         return dict(paused=self.paused, collection=self.collection, showing=shown, active=bool(shown),
+                    report_age_ms=int(age*1000) if age is not None else None,
                     last_postcard=self.last_note, last_shown=self.last_shown, acknowledged=self.acknowledged,
                     pending=self.note['id'] if self.note else None)
 
@@ -213,9 +231,13 @@ class Handler(BaseHTTPRequestHandler):
             screen.update(groups, self.server.seconds)
             if data is not None:
                 try:
+                    previous = screen.collection, screen.index, screen.changed
                     screen.command(data, groups, role=='control')
                     if data.get('action') == 'select':
                         save_rooms(self.server.choices, self.server.screens)
+                except OSError:
+                    screen.collection, screen.index, screen.changed = previous
+                    return self.reply({'error':'Collection could not be saved'}, 503)
                 except (ValueError, TypeError):
                     return self.reply({'error':'Invalid command or collection'}, 400)
             result = screen.status() if role=='control' else screen.view(groups)

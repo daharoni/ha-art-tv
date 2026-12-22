@@ -1,0 +1,15 @@
+name: Afterglow
+version: "0.1.0"
+slug: afterglow
+description: Local gallery and postcard bridge for Afterglow displays
+arch: [aarch64, amd64]
+startup: application
+boot: auto
+ports:
+  8787/tcp: 8787
+ports_description:
+  8787/tcp: Authenticated TV and control API (trusted LAN only)
+map:
+  - type: app_config
+    read_only: false
+watchdog: tcp://[HOST]:[PORT:8787]

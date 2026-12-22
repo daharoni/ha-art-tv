@@ -1,6 +1,6 @@
 # The first hanging
 
-The repository includes 18 ready-to-display 3840 × 2160 JPEGs under `gallery/`. The app also draws three coastal prints locally. The museum reproductions are shown whole at their native size or reduced to fit the mat. The files have no labels baked into them. OK reveals the title.
+The gallery contains 45 JPEGs and three locally drawn coastal prints. The first 15 museum works are centered on 4K mats. The 24 newer landscape reproductions retain their original aspect ratios. Six original prints are full-bleed 4K. Framed shows the whole composition. Fill screen crops proportionally to 16∶9, skipping the baked-in mats on the original museum set. The files have no labels baked into them. OK reveals the title.
 
 The Art Institute of Chicago API flagged the Chicago selections as public domain. The Met record flagged its work as public domain. The two Wikimedia Commons file pages provide their source and public-domain notices. Links below go to the source records. tools/museum.json records exact download URLs and filenames.
 
@@ -31,3 +31,31 @@ npm install --no-save --no-package-lock @napi-rs/canvas
 node tools/mount.cjs
 node tools/signals.cjs
 ```
+
+## Further along the coast
+
+These 24 landscape images are the 3000-pixel-wide JPEGs served by the Art Institute of Chicago. Its API marked each record public domain when selected. [Source manifest](tools/landscapes.json) includes full titles, dates, image URLs and object pages. Display labels shorten some series titles.
+
+**Fuji in blue** by Katsushika Hokusai
+
+[Under the Wave off Kanagawa](https://www.artic.edu/artworks/24645) · [A Mild Breeze on a Fine Day](https://www.artic.edu/artworks/87005) · [Kajikazawa in Kai Province](https://www.artic.edu/artworks/18969) · [Ejiri in Suruga Province](https://www.artic.edu/artworks/24800) · [Tama River in Musashi Province](https://www.artic.edu/artworks/24790) · [Shower Below the Summit](https://www.artic.edu/artworks/87008)
+
+**Snow and mist** by Utagawa Hiroshige
+
+[Kanbara · Evening Snow](https://www.artic.edu/artworks/25613) · [Mishima · Morning Mist](https://www.artic.edu/artworks/10926) · [No. 32 · Seba](https://www.artic.edu/artworks/11054) · [Snow at Benzaiten Shrine in Inokashira Pond](https://www.artic.edu/artworks/19040) · [Snow at Akabane Bridge in Shiba](https://www.artic.edu/artworks/10932) · [No. 37 · Miyanokoshi](https://www.artic.edu/artworks/11050)
+
+**Salt air** by Winslow Homer
+
+[The Herring Net](https://www.artic.edu/artworks/25865) · [Stowing Sail](https://www.artic.edu/artworks/16831) · [Breaking Storm, Coast of Maine](https://www.artic.edu/artworks/16779) · [Fishing off Scarborough](https://www.artic.edu/artworks/16788) · [Two Boys Watching Schooners](https://www.artic.edu/artworks/16803) · [The Gulf Stream](https://www.artic.edu/artworks/16794)
+
+**Monet • Water and light** by Claude Monet
+
+[Water Lily Pond](https://www.artic.edu/artworks/97933) · [Waterloo Bridge, Sunlight Effect](https://www.artic.edu/artworks/20701) · [The Beach at Sainte-Adresse](https://www.artic.edu/artworks/14598) · [Charing Cross Bridge, London](https://www.artic.edu/artworks/16544) · [Boats on the Beach at Étretat](https://www.artic.edu/artworks/59927) · [The Petite Creuse River](https://www.artic.edu/artworks/81546)
+
+**Night garden** is a set of three original botanical prints. Look for a pale moth over the alliums, the moon beside the bamboo trellis, and a broken reflection between the lotus pads. The seed stays fixed for each composition. Rebuild the three JPEGs with `node tools/night-garden.cjs "gallery/Night garden"` using the canvas dependency above. This overwrites the three named prints.
+
+## Future study · The tide book
+
+Try a generative companion to Pacific coast. At breakfast the water just reaches a pale seam in the rock. Come back for coffee and a little more of the seam has slipped under. Keep the boat, headlands and paper grain fixed. Let only the waterline and a few reflected marks change.
+
+Derive the scene from a seed and elapsed time so a returning TV can draw the right tide in one pass. Redraw sparsely while visible and stop completely when hidden. Offer a still edition. Compare two frames ten minutes apart and watch for a minute from the couch. The change should be discoverable in the pair and hard to catch in motion. This is a future experiment. All current prints remain still.

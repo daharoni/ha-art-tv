@@ -3,17 +3,24 @@ const config = window.screenConfig;
 const room = config.room || (location.search === '?living' ? 'living' : 'family');
 const endpoint = config.base + '/tv/' + room;
 const $ = selector => document.querySelector(selector);
-const card = $('main'), info = $('aside'), canvas = $('canvas');
+const card = $('main'), info = $('aside'), canvas = $('canvas'), drawer = $('nav');
 let current = null, noteId = null, painted = null, pending = null, status = '';
-let cardTimer, infoTimer, pollTimer, cursor = 0, selecting = false;
+let cardTimer, infoTimer, pollTimer, pickTimer, cursor = 0, selecting = false;
+// choosing: collection sent to the bridge and not yet confirmed. dismissed: postcard put away with Back.
+let confirmed = null, choosing = null, dismissed = null, tack = false;
+// epoch changes on every hide or resume so replies from an earlier life are dropped.
+let photoFlight = null, flight = null, epoch = 0, misses = 0;
+let failed = null, failures = 0, retryAt = 0;
 const queue = [];
 let busy = false, received = false;
 
-async function request(command, file) {
+async function request(command, file, tracked) {
   const abort = new AbortController();
-  const timeout = setTimeout(() => abort.abort(), 6000);
+  const timeout = setTimeout(() => abort.abort(), file ? 20000 : 6000);
   const headers = {Authorization:'Bearer ' + config.key};
   const options = {headers, signal:abort.signal};
+  if (tracked) flight = abort;
+  if (file) photoFlight = abort;
   if (command) {
     options.method = 'POST';
     headers['Content-Type'] = 'application/json';
@@ -21,40 +28,104 @@ async function request(command, file) {
   }
   try {
     const result = await fetch(endpoint + (file ? '/' + file : ''), options);
-    if (!result.ok) throw Error('Bridge returned ' + result.status);
+    if (!result.ok) {
+      const error = Error('Bridge returned ' + result.status);
+      error.refused = result.status;
+      throw error;
+    }
     return await (file ? result.blob() : result.json());
-  } finally { clearTimeout(timeout); }
+  } finally {
+    clearTimeout(timeout);
+    if (photoFlight === abort) photoFlight = null;
+    if (flight === abort) flight = null;
+  }
+}
+
+// Centered windows in the bundled 4K mats, in original file pixels (ART.md).
+// Key by title so sorting, adding a folder or skipping a work cannot shift crops.
+const windows = new Map([
+  ["Claude Monet — Stacks of Wheat (End of Summer)", [3000, 1773]],
+  ["Claude Monet — Stacks of Wheat (End of Day, Autumn)", [2948, 1920]],
+  ["Claude Monet — Stack of Wheat (Snow Effect, Overcast Day)", [2736, 1920]],
+  ["Claude Monet — Stacks of Wheat (Sunset, Snow Effect)", [2972, 1920]],
+  ["Claude Monet — Stack of Wheat (Thaw, Sunset)", [2759, 1920]],
+  ["Vincent van Gogh — Wheatfield with Crows", [3508, 1669]],
+  ["Vincent van Gogh — Wheat Field with Cypresses", [2412, 1920]],
+  ["Vincent van Gogh — The Poet's Garden", [2435, 1920]],
+  ["Vincent van Gogh — The Bedroom", [2453, 1920]],
+  ["Wassily Kandinsky — Yellow–Red–Blue", [3009, 1920]],
+  ["Wassily Kandinsky — Landscape with Two Poplars", [2437, 1920]],
+  ["Marsden Hartley — Movement No. 10", [2406, 1920]],
+  ["Franz Marc — The Bull", [2883, 1920]],
+  ["Marsden Hartley — Landscape No. 3, Cash Entry Mines, New Mexico", [2471, 1920]],
+  ["Piet Mondrian — Farm near Duivendrecht", [2417, 1920]]
+]);
+const framingKey = 'afterglow.frame.' + room;
+let fill = room === 'living';
+try {
+  const saved = window.localStorage.getItem(framingKey);
+  if (saved === 'fill' || saved === 'frame') fill = saved === 'fill';
+} catch (_) { /* Storage may be unavailable on a TV. */ }
+let draftFill = fill;
+
+function pictureWindow(image, label, full) {
+  const {width, height} = image;
+  if (!full) return [0,0,width,height];
+  const mat = width === 3840 && height === 2160 && windows.get(label);
+  const [artWidth,artHeight] = mat || [width,height];
+  // Inset a few pixels at the mat seam to avoid a bright edge from JPEG bleed.
+  const scale = Math.min((artWidth-(mat?8:0))/canvas.width, (artHeight-(mat?8:0))/canvas.height);
+  const w = canvas.width*scale, h = canvas.height*scale;
+  return [(width-w)/2,(height-h)/2,w,h];
 }
 
 const renderers = {
   print: async key => paint(Number(key.slice(6))),
-  photo: async key => {
+  photo: async (key, born) => {
     const blob = await request(null, key);
     const url = URL.createObjectURL(blob);
     try {
       const image = new Image();
       await new Promise((resolve, reject) => {
-        image.onload = resolve; image.onerror = reject; image.src = url;
+        const slow = setTimeout(() => reject(Error('Image took too long')), 10000);
+        image.onload = () => { clearTimeout(slow); resolve(); };
+        image.onerror = () => { clearTimeout(slow); reject(Error('Image could not be read')); };
+        image.src = url;
       });
-      if (current.item !== key) return;
-      const scale = Math.min(canvas.width/image.width, canvas.height/image.height);
-      const w = scale*image.width, h = scale*image.height;
+      if (document.hidden || born !== epoch || !current || current.item !== key) return;
+      if (!image.width || !image.height) throw Error('Empty image');
+      const [x,y,sw,sh] = pictureWindow(image,current.label,fill);
+      const scale = Math.min(canvas.width/sw, canvas.height/sh);
+      const w = scale*sw, h = scale*sh;
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#e3d8c1'; ctx.fillRect(0,0,canvas.width,canvas.height);
-      ctx.drawImage(image,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
+      ctx.drawImage(image,x,y,sw,sh,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
     } finally { URL.revokeObjectURL(url); }
   }
 };
 async function artwork(key) {
   if (pending || painted === key) return;
+  // A picture that would not load stays off the wall for a while. The last one keeps hanging.
+  if (failed === key && Date.now() < retryAt) return;
+  const born = epoch;
   pending = key;
   try {
-    await renderers[key.startsWith('print:') ? 'print' : 'photo'](key);
-    if (current.item === key) painted = key;
+    await renderers[key.startsWith('print:') ? 'print' : 'photo'](key, born);
+    if (born !== epoch || document.hidden) return;
+    if (current && current.item === key) painted = key;
+    if (confirmed === key) hung(current);
+    if (failed === key) { failed = null; failures = 0; }
   } catch (error) {
-    status = 'Image unavailable';
-    showInfo();
-  } finally { pending = null; }
+    if (born !== epoch || document.hidden || current.item !== key) return;
+    failures = failed === key ? failures + 1 : 1;
+    failed = key;
+    retryAt = Date.now() + Math.min(60000, 5000 * Math.pow(3, failures - 1));
+    if (confirmed === key) { closePicker(); showInfo(); }
+    else if (!info.hidden) showInfo();
+  } finally {
+    pending = null;
+    if (!document.hidden && current && current.item !== key) artwork(current.item);
+  }
 }
 function clearCard() {
   clearTimeout(cardTimer);
@@ -63,30 +134,89 @@ function clearCard() {
   noteId = null;
   card.hidden = true;
 }
+function hideInfo() {
+  clearTimeout(infoTimer);
+  info.hidden = true;
+}
 function showInfo() {
   clearTimeout(infoTimer);
-  if (selecting) {
-    $('h1').textContent = current.collections[cursor];
-    $('#keys').textContent = '↑ ↓  Browse collections     ·     OK  Choose     ·     Back  Cancel';
-    $('#diagnostics').textContent = (cursor+1)+' of '+current.collections.length;
-  } else {
-    const print = current && current.item.startsWith('print:') && prints[current.index];
-    $('h1').textContent = print ? print[0] : current ? current.label || current.collection : 'Afterglow';
-    $('#keys').textContent = '← →  Artwork     ·     ↑ ↓  Collections     ·     OK  '+(current && current.paused ? 'Resume' : 'Pause');
-    const position = current ? (current.index+1)+' of '+current.count : '';
-    $('#diagnostics').textContent = status === 'Connected'
-      ? (current ? current.collection+'   ·   ' : '') + position + (current && current.paused ? '   ·   Paused' : '') : status;
+  const print = current && current.item.startsWith('print:') && prints[Number(current.item.slice(6))];
+  $('h1').textContent = print ? print[0] : current ? current.label || current.collection : 'Afterglow';
+  $('#keys').textContent = '← →  Artwork     ·     ↑ ↓  Collections     ·     OK  '+(current && current.paused ? 'Resume' : 'Pause');
+  const position = current ? (current.index+1)+' of '+current.count : '';
+  let line = status;
+  if (status === 'Connected') {
+    line = (current ? current.collection+'   ·   ' : '') + position + (current && current.paused ? '   ·   Paused' : '');
+    if (current && failed === current.item) line = 'This picture would not load. The last one stays up.';
   }
+  $('#diagnostics').textContent = line;
   info.hidden = false;
-  infoTimer = setTimeout(() => { info.hidden = true; selecting = false; }, selecting ? 15000 : 4500);
+  infoTimer = setTimeout(hideInfo, 4500);
+}
+// The collection drawer. Paper tags drift past a moored sailboat. The art behind is untouched until OK.
+function showPicker(message) {
+  clearTimeout(pickTimer);
+  hideInfo();
+  const list = current.collections, n = list.length;
+  const before = Math.min(2, Math.floor((n-1)/2)), after = Math.min(2, n-1-before);
+  for (let slot = 0; slot < 5; slot++) {
+    const offset = slot-2, tag = $('#tag'+slot);
+    const shown = offset === 0 || (!choosing && offset >= -before && offset <= after);
+    tag.hidden = !shown;
+    if (shown) tag.textContent = list[(cursor+offset+2*n) % n];
+  }
+  const here = list[cursor] === current.collection;
+  $('#hint').textContent = message || (choosing ? 'Hanging…'
+    : here ? (draftFill === fill ? 'On the wall now' : 'OK  Apply') +
+      '    ·    ← →  ' + (draftFill ? 'Fill screen' : 'Framed')
+    : '↑ ↓  Browse    ·    OK  Hang    ·    Back  Cancel');
+  $('#place').textContent = choosing ? '' : (cursor+1)+' of '+n;
+  drawer.className = choosing ? 'sending' : '';
+  tack = !tack;
+  $('#boat').className = tack ? 'port' : 'starboard';
+  drawer.hidden = false;
+  selecting = true;
+  pickTimer = setTimeout(closePicker, 15000);
+}
+function closePicker() {
+  clearTimeout(pickTimer);
+  selecting = false; choosing = null; confirmed = null;
+  drawer.hidden = true; drawer.className = '';
+}
+function pickFailed() {
+  if (!choosing) return;
+  choosing = null;
+  showPicker('No confirmation. Check the wall.');
+}
+// Only a reply from the bridge earns the ink postmark.
+function hung(view) {
+  if (view.collection !== choosing || painted !== view.item) return;
+  confirmed = null;
+  clearTimeout(pickTimer);
+  choosing = null; selecting = false;
+  for (let slot = 0; slot < 5; slot++) $('#tag'+slot).hidden = slot !== 2;
+  $('#tag2').textContent = view.collection;
+  $('#hint').textContent = ''; $('#place').textContent = '';
+  drawer.className = 'hung';
+  drawer.hidden = false;
+  pickTimer = setTimeout(closePicker, 1400);
 }
 function update(view, command) {
-  if (selecting && current && current.collections[cursor] !== view.collections[cursor]) {
-    selecting = false; info.hidden = true;
-  }
+  if (selecting && current && current.collections[cursor] !== view.collections[cursor]) closePicker();
+  if (confirmed && confirmed !== view.item) closePicker();
   current = view;
-  artwork(view.item);
-  if (!view.note || view.note.ms <= 0) {
+  if (command.action === 'select' && choosing === command.collection) {
+    if (view.collection !== choosing) pickFailed();
+    else {
+      confirmed = view.item;
+      retryAt = 0;
+      if (painted === view.item) hung(view);
+    }
+  }
+  if (photoFlight && pending !== view.item) photoFlight.abort();
+  if (!selecting || choosing) artwork(view.item);
+  const note = view.note && view.note.ms > 0 && view.note.id !== dismissed ? view.note : null;
+  if (!note) {
     if (command.action === 'ack' && view.acknowledged === noteId && noteId === command.id) {
       received = true;
       card.className = 'received';
@@ -96,43 +226,63 @@ function update(view, command) {
     } else if (!received) clearCard();
   }
   else {
-    if (noteId !== view.note.id) {
+    if (noteId !== note.id) {
       clearCard();
-      selecting = false; info.hidden = true;
+      closePicker(); hideInfo();
       // A tiny postage stamp cut from the picture on the wall.
       $('.stamp canvas').getContext('2d').drawImage(canvas,880,130,760,900,0,0,152,180);
       $('footer span:last-child').textContent = 'OK to mark as seen';
-      $('p').textContent = view.note.text;
+      $('p').textContent = note.text;
       $('#to').textContent = 'To the '+room+' room';
       card.hidden = false;
-      noteId = view.note.id;
+      noteId = note.id;
     }
     clearTimeout(cardTimer);
-    cardTimer = setTimeout(clearCard, view.note.ms);
+    cardTimer = setTimeout(clearCard, note.ms);
   }
 }
+// Only orders this page's reports. Authentication still uses the room key.
+const client = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+let sequence = 0;
 function report() {
-  return {action:'report', visible:!document.hidden,
-          showing:noteId || (painted && painted === current.item ? 'art' : null)};
+  return {action:'report', client, sequence:++sequence, visible:!document.hidden,
+          showing:noteId || (painted ? 'art' : null)};
 }
 async function sync(action) {
-  if (action) queue.push(action);
+  // A mashed remote never builds a long line of requests behind a slow bridge.
+  if (action && queue.length < 4) queue.push(action);
   if (busy) return;
   busy = true;
   clearTimeout(pollTimer);
+  const command = queue.shift() || report(), born = epoch, sent = Date.now();
   try {
-    const command = queue.shift() || report();
-    const view = await request(command);
-    status = 'Connected';
-    if (!document.hidden) {
+    const view = await request(command, null, true);
+    // Replies from before a suspend, or held up longer than any timeout allows, are stale. Ask again.
+    if (born === epoch && !document.hidden && Date.now() - sent <= 8000) {
+      status = 'Connected'; misses = 0;
+      // The reply's remaining lifetime was measured before it crossed the LAN.
+      if (view.note) view.note.ms -= Math.max(0, Date.now() - sent);
       update(view, command);
-      if (['next','previous','select','pause','resume'].includes(command.action) && !noteId) showInfo();
+      if (['next','previous','pause','resume'].includes(command.action) && !noteId && !selecting) showInfo();
     }
   } catch (error) {
-    if (status !== 'Waiting for bridge') {status = 'Waiting for bridge'; showInfo();}
+    if (born === epoch && !document.hidden) {
+      misses++;
+      const text = error.refused ? 'The bridge refused this TV ('+error.refused+')' : 'Waiting for bridge';
+      const news = status !== text;
+      status = text;
+      if (command.action === 'select') pickFailed();
+      else if (command.action === 'ack') {
+        if (noteId === command.id) $('footer span:last-child').textContent = 'Not sent yet. Press OK again';
+      } else if ((news || command.action !== 'report') && !selecting && !noteId) showInfo();
+    }
   } finally {
     busy = false;
-    if (!document.hidden) pollTimer = setTimeout(() => sync(), queue.length ? 0 : 1500);
+    clearTimeout(pollTimer);
+    if (!document.hidden) {
+      const wait = queue.length || born !== epoch ? 0 : misses ? Math.min(15000, 1500*Math.pow(2, misses)) : 1500;
+      pollTimer = setTimeout(() => sync(), wait);
+    }
   }
 }
 document.addEventListener('keydown', event => {
@@ -140,8 +290,11 @@ document.addEventListener('keydown', event => {
   if (![13,27,37,38,39,40,10009].includes(k) || event.repeat) return;
   event.preventDefault();
   if (k === 10009 || k === 27) {
-    if (!info.hidden) {info.hidden = true; selecting = false;}
-    else if (window.tizen) window.tizen.application.getCurrentApplication().exit();
+    // Back peels away one layer at a time and only leaves from bare art.
+    if (!drawer.hidden) closePicker();
+    else if (!info.hidden) hideInfo();
+    else if (noteId && !received) { dismissed = noteId; clearCard(); }
+    else if (!noteId && window.tizen) window.tizen.application.getCurrentApplication().exit();
     return;
   }
   if (noteId) {
@@ -149,23 +302,54 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (!current) return showInfo();
+  if (choosing) return;
   if (k === 38 || k === 40) {
     const list = current.collections;
-    if (!selecting) cursor = list.indexOf(current.collection);
+    if (!selecting) {
+      cursor = Math.max(0, list.indexOf(current.collection));
+    }
     else cursor = (cursor + (k === 38 ? -1 : 1) + list.length) % list.length;
-    selecting = true; showInfo();
+    draftFill = fill;
+    showPicker();
+  } else if (selecting && (k === 37 || k === 39)) {
+    if (current.collections[cursor] === current.collection) {
+      draftFill = !draftFill;
+      showPicker();
+    }
   } else if (k === 13 && selecting) {
-    selecting = false;
-    sync({action:'select',collection:current.collections[cursor]});
+    if (current.collections[cursor] === current.collection) {
+      closePicker();
+      if (draftFill !== fill) {
+        fill = draftFill;
+        try { window.localStorage.setItem(framingKey,fill?'fill':'frame'); } catch (_) {}
+        if (!current.item.startsWith('print:')) {
+          painted = null;
+          retryAt = 0;
+          artwork(current.item);
+        }
+      }
+      return;
+    }
+    choosing = current.collections[cursor];
+    showPicker();
+    sync({action:'select',collection:choosing});
   } else if (k === 13 && !info.hidden) sync({action:current.paused ? 'resume' : 'pause'});
   else if (k === 13) showInfo();
   else if (!selecting) sync({action:k === 37 ? 'previous':'next'});
 });
 document.addEventListener('visibilitychange', () => {
+  epoch++;
+  clearTimeout(pollTimer);
   if (document.hidden) {
-    clearTimeout(pollTimer); clearCard();
+    queue.length = 0;
+    clearCard(); closePicker(); hideInfo();
+    if (flight) flight.abort();
+    if (photoFlight) photoFlight.abort();
     request(report()).catch(() => {});
-  } else sync();
+  } else {
+    misses = 0; retryAt = 0;
+    sync();
+  }
 });
 paint(0);
 sync();

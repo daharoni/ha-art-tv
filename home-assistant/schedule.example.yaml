@@ -1,5 +1,88 @@
-# Optional Home Assistant package. Disabled on first load. Replace both entity
-# IDs and the exact app source name after confirming source selection on your TV.
+# Optional package for SamsungTV Smart. Test scripts manually on the CU7000.
+# Replace media_player.living_room_tv throughout. Verify exact source and app IDs.
+# Never use a generic input label like TV/HDMI as a safe launch source.
+script:
+  afterglow_living_open:
+    alias: Afterglow · Hang the first print
+    mode: single
+    sequence:
+      - condition: template
+        value_template: >-
+          {{ states('media_player.living_room_tv') in ['off', 'on']
+             and is_state('sensor.afterglow_living', 'idle') }}
+      - if:
+          - condition: state
+            entity_id: media_player.living_room_tv
+            state: "off"
+        then:
+          - action: media_player.turn_on
+            target: &living
+              entity_id: media_player.living_room_tv
+          - wait_template: "{{ is_state('media_player.living_room_tv', 'on') }}"
+            timeout: "00:01:00"
+            continue_on_timeout: false
+      # Only proceed from a known idle screen. Stop on any change during settling.
+      - condition: template
+        value_template: &hub >-
+          {{ is_state('media_player.living_room_tv', 'on')
+             and is_state('sensor.afterglow_living', 'idle')
+             and state_attr('media_player.living_room_tv', 'source') == 'Smart Hub'
+             and state_attr('media_player.living_room_tv', 'app_name') in [none, 'Smart Hub']
+             and state_attr('media_player.living_room_tv', 'app_id') in [none, 'Smart Hub', 'TV/HDMI']
+             and state_attr('media_player.living_room_tv', 'input_source') in [none, 'Smart Hub'] }}
+      - wait_for_trigger:
+          - trigger: state
+            entity_id: media_player.living_room_tv
+            attribute: source
+          - trigger: state
+            entity_id: media_player.living_room_tv
+            to: null
+        timeout: "00:00:05"
+      - condition: template
+        value_template: "{{ wait.trigger is none }}"
+      - condition: template
+        value_template: *hub
+      - action: media_player.play_media
+        target: *living
+        data:
+          media_content_type: app
+          media_content_id: HaArtTV001.Afterglow
+      # One attempt only. A missing heartbeat never triggers another launch.
+      - wait_template: &gallery >-
+          {% set tv = 'media_player.living_room_tv' -%}
+          {% set name = state_attr(tv, 'app_name') -%}
+          {% set app = state_attr(tv, 'app_id') -%}
+          {{ is_state('sensor.afterglow_living', 'visible') and is_state(tv, 'on')
+             and state_attr(tv, 'source') == 'Afterglow'
+             and state_attr(tv, 'input_source') in [none, 'Smart Hub', 'Afterglow']
+             and name in [none, 'Afterglow']
+             and (app == 'HaArtTV001.Afterglow' or
+                  (name == 'Afterglow' and app in [none, 'TV/HDMI'])) }}
+        timeout: "00:00:45"
+        continue_on_timeout: false
+
+  afterglow_living_close:
+    alias: Afterglow · Lights out
+    mode: single
+    sequence:
+      - condition: template
+        value_template: *gallery
+      # Require a new report across the bridge's 10 second visibility window.
+      - delay: "00:00:11"
+      - action: homeassistant.update_entity
+        target: *living
+      - action: rest_command.afterglow_living_status
+        response_variable: bridge
+      - condition: template
+        value_template: >-
+          {{ bridge.status == 200 and bridge.content.active is true
+             and bridge.content.report_age_ms is number
+             and 0 <= bridge.content.report_age_ms < 3000 }}
+      - condition: template
+        value_template: *gallery
+      - action: media_player.turn_off
+        target: *living
+
 automation:
   - alias: Afterglow living room morning
     id: afterglow_living_morning
@@ -12,34 +95,12 @@ automation:
         entity_id: media_player.living_room_tv
         state: "off"
     actions:
-      - action: media_player.turn_on
-        target:
-          entity_id: media_player.living_room_tv
-      - wait_template: "{{ is_state('media_player.living_room_tv','on') }}"
-        timeout: "00:01:00"
-        continue_on_timeout: false
-      - condition: template
-        value_template: >-
-          {{ state_attr('media_player.living_room_tv','source') == 'Smart Hub'
-             and 'Afterglow' in (state_attr('media_player.living_room_tv','source_list') or []) }}
-      - action: media_player.select_source
-        target:
-          entity_id: media_player.living_room_tv
-        data:
-          source: Afterglow
+      - action: script.afterglow_living_open
   - alias: Afterglow living room midnight
     id: afterglow_living_midnight
     initial_state: false
     triggers:
       - trigger: time
         at: "00:00:00"
-    conditions:
-      - condition: state
-        entity_id: sensor.afterglow_living
-        state: visible
-      - condition: template
-        value_template: "{{ state_attr('media_player.living_room_tv','source') == 'Afterglow' }}"
     actions:
-      - action: media_player.turn_off
-        target:
-          entity_id: media_player.living_room_tv
+      - action: script.afterglow_living_close

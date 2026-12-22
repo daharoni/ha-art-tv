@@ -1,17 +1,25 @@
 # Afterglow · ha-art-tv
 
-A local art gallery and household post for Samsung TVs. This is a working desktop prototype and unsigned Tizen web app source. Hardware installation, Home Assistant behavior, power control and app launch still need testing.
+A local art gallery and household post for Samsung TVs. A signed build has run on the CU7000 with a Home Assistant Yellow bridge. Validate launch and power behavior separately on each display.
+
+## First two displays
+
+| Room | Samsung TV | Rollout |
+| --- | --- | --- |
+| Living room | 65″ CU7000 | Already here. First target for signed installation, remote navigation, power and recovery tests. |
+| Family room | 75″ QN90H Neo QLED | Purchased, delivery expected about two days after purchase. Repeat the device tests separately before enabling any automation. Protect Xbox viewing. |
 
 ## Try the gallery
 
 From this folder, run `python3 server.py` with Python 3.9 or newer. Open [Family room](http://127.0.0.1:8787/) and [Living room](http://127.0.0.1:8787/?living) in separate windows. The demo is loopback only and uses the public token demo. Keep it local. Close the server with Control-C.
 
-- Left and right change pieces. Up or down opens the collection picker. Use up or down again to browse. OK selects. Back or Escape cancels. Back from the art exits on Tizen.
+- Left and right change pieces. Up or down opens the collection picker. Use up or down again to browse. OK hangs a new collection. Back or Escape cancels. Back from the art exits on Tizen.
+- In the picker on the current collection, Left or Right toggles Fill screen and Framed. OK saves the choice on this display. Back cancels. Living defaults to Fill and family to Framed. Fill crops edges to 16∶9 without stretching. Framed preserves the entire composition.
 - OK on art shows details. OK again pauses or resumes rotation. Rotation defaults to 30 minutes. Try `python3 server.py --seconds 15` for a quick preview.
 - Add a folder per person, theme or season to `.local/art/`. Put JPEG, PNG or WebP files directly inside it and restart the bridge. Use a two-digit prefix and a space to set order. The folder name becomes the collection. Pacific coast is reserved. The chosen collection persists per room. Demo and LAN choices are separate. All rooms can see all collections.
-- The 18 JPEGs in `gallery/` are 3840 × 2160. The prototype draws to a 1920 × 1080 canvas. The 4K files also work independently. See ART.md for dimensions and provenance.
+- The 45 JPEGs in `gallery/` and three built-in prints form ten collections. The prototype draws to a 1920 × 1080 canvas. The 4K files also work independently. See ART.md for dimensions and provenance.
 
-In a second terminal, try a message. OK stamps it as seen. It also expires on its own.
+In a second terminal, try a message. OK stamps it as seen. Back puts it away without sending an acknowledgment. It also expires on its own.
 
 ```sh
 curl -H 'Authorization: Bearer demo' -H 'Content-Type: application/json' \
@@ -23,7 +31,7 @@ curl -H 'Authorization: Bearer demo' http://127.0.0.1:8787/control/family
 
 ## Try the CU7000 first
 
-Use an existing always-on machine on a trusted private LAN. This small HTTP bridge has no transport encryption. Anyone able to intercept its traffic could see keys, messages and images. Restrict access to trusted devices. Never expose it to the internet. The first run creates .local/keys.json. Each TV build contains only its own room key. The bridge needs no HA account token. Keep the generated folders and signed packages private.
+For an always-on bridge on Home Assistant Yellow, follow the [local app installation guide](home-assistant/app/README.md). The steps below also work on an existing always-on computer on a trusted private LAN. This small HTTP bridge has no transport encryption. Anyone able to intercept its traffic could see keys, messages and images. Restrict access to trusted devices. Never expose it to the internet. The first run creates .local/keys.json. Each TV build contains only its own room key. The bridge needs no HA account token. Keep the generated folders and signed packages private.
 
 Replace 192.168.1.50 with the bridge machine's address. Prepare the package on the same machine so the keys match. If building elsewhere, securely transfer only the private prepared room directory. The LAN service serves the TV API only.
 
@@ -46,7 +54,7 @@ python3 server.py --bind 192.168.1.50
 
 ## Home Assistant
 
-Merge home-assistant/afterglow.yaml as a [package](https://www.home-assistant.io/docs/configuration/packages/), replacing all three sample addresses. In HA secrets.yaml add `afterglow_auth: "Bearer REPLACE_WITH_CONTROL_KEY"` using the control value in the bridge's keys.json. Validate configuration before reloading or restarting HA. Try Developer Tools → Actions.
+Merge home-assistant/afterglow.yaml as a [package](https://www.home-assistant.io/docs/configuration/packages/), replacing all sample addresses. In HA secrets.yaml add `afterglow_auth: "Bearer REPLACE_WITH_CONTROL_KEY"` using the control value in the bridge's keys.json. Validate configuration before reloading or restarting HA. Try Developer Tools → Actions.
 
 ```yaml
 action: rest_command.afterglow
@@ -61,10 +69,47 @@ Use family or living. The command object accepts select with collection, next, p
 
 Both sensors report recent client visibility. They do not measure physical TV power. Match last_postcard against last_shown to check the client reported it visible, and against acknowledged to check OK. IDs persist until superseded or the server restarts. A visible report cannot prove someone saw the picture.
 
-The optional schedule.example.yaml is disabled on startup. Adapt it only after testing the TV integration and real source names. The morning example powers on an off TV at 7 and selects Afterglow only if the current source is Smart Hub and the app appears in source_list. The midnight example requires both app visibility and a matching TV source. If sideloaded apps cannot be selected, use manual launch and leave the example disabled. The bridge cannot wake or foreground an app. Status can lag on input changes.
+### Dashboard
+
+Load [dashboard.yaml](home-assistant/dashboard.yaml) as a second package alongside afterglow.yaml. Set the living room media player entity in both that file and [dashboard.json](home-assistant/dashboard.json). In HA secrets.yaml set `afterglow_app_url` to `http://TV_IP:8001/api/v2/applications/HaArtTV001.Afterglow`, `afterglow_gallery_url` to `http://BRIDGE_IP:8787/tv/living` and `afterglow_living_auth` to the living room bearer value. Validate, restart and check that all three scripts loaded.
+
+With the canvas dependency installed, run `node tools/dashboard-art.cjs PATH_TO_WWW/afterglow`. Copy [afterglow-card.js](home-assistant/afterglow-card.js) beside the ten generated covers. Add `/local/afterglow/afterglow-card.js` as a JavaScript module resource. Only put public art there. Create a new HA dashboard with the views in dashboard.json. Reload the browser after adding the module.
+
+Use the room buttons above the gallery to change destinations. Each room has an independent draft and receipt. The unpaired family room allows choosing its opening collection on the bridge. Launch and messaging stay hidden until configured. The four shared scripts accept `room` with `living` (default for existing callers) or `family`.
+
+- `script.afterglow_playback` accepts `operation` with `previous`, `next`, `pause`, `resume`, `clear` or `interval`. For `interval` supply `seconds` between 5 and 86400. Clear removes the pending postcard.
+- `script.afterglow_launch` sends one local app request to a powered TV and waits for visibility. The dashboard asks for confirmation because this can interrupt viewing. Do not use this manual action as a presence automation.
+- `script.afterglow_collection` takes `collection` from the gallery sensor and can set up the next viewing while the app is closed.
+- `script.afterglow_postcard` accepts `message` and optional `seconds`. It checks for a recent visible client. The dashboard keeps drafts in the browser. Treat sent messages as household data visible to HA and the display.
+
+### Connecting the second display
+
+Install a signed family build with its own key. Test HDMI, suspend and launch independently. In dashboard.yaml replace `media_player.family_room_afterglow_tv` with the verified entity and add `rest_command.afterglow_open_family_app` using the same settings as `afterglow_open_app` with a separate family app URL secret. Only then set `family_tv` beside `tv` in the Lovelace card configuration. Neither TV should share the other TV's app URL. There is no family room power action.
+
+### Living room wake and daylight resume
+
+Configure both the media player and remote entity IDs in dashboard.yaml and resume.yaml. The card expects matching entity names in the two domains. Store the living room Wi-Fi MAC as `afterglow_living_mac` in HA secrets. Verify Wake-on-LAN is available and `afterglow_app_url` supports a GET with a JSON boolean `visible` field. Include resume.yaml as a separate HA package alongside dashboard.yaml.
+
+The manual **Turn on & open Afterglow** button requires both entities off and confirmation. A responding app endpoint vetoes wake. A failed probe alone cannot prove standby. The script sends one magic packet, waits for both entities on, checks the app after settling and requests launch only if needed. An unknown source during a manual wake can still hide a restored input. If the TV is already on, the separate confirmed Launch action is available instead.
+
+**Daylight resume** starts off. Its observer pairs an on-to-off transition with visible art at shutdown or an idle transition up to ten seconds beforehand. A continuous hour off on both entities, someone home and 09:00–20:00 local time qualify one attempt per day. A restart or reload drops pending waits. The first eligible event consumes the day even in observation mode or on failure. Inspect the Daylight resume automation trace. When enabled it sends only a magic packet and waits for visible art. No automatic app POST, input change, retries or power-off. The TV can restore another source. Test last-app resume from standby under supervision before enabling it. Leave it off if the TV does not reliably resume art.
+
+### Alternative SamsungTV Smart launch and standby example
+
+The optional [schedule package](home-assistant/schedule.example.yaml) uses [SamsungTV Smart](https://github.com/TheFab21/ha-samsungtv-smart) through its HA actions. We reviewed [revision a532cf2](https://github.com/TheFab21/ha-samsungtv-smart/tree/a532cf22e64e78af81eda71ddb289d53abce662b). Its root LICENSE and individual file notices differ. No upstream code is bundled. Keep pairing, Wake-on-LAN and local WebSocket or REST communication in that integration. The bridge never sends TV keys.
+
+1. On the CU7000, install and open the signed widget manually. Add `{"Afterglow":"HaArtTV001.Afterglow"}` to the integration's App list, merging with existing entries. If the app isn't discovered, try **Additional apps to detect** with the same mapping. Check the actual ID on the TV.
+2. In HA Developer Tools, compare `source`, `input_source`, `app_name`, `app_id` and the visibility sensor on Smart Hub, Afterglow and HDMI. Replace the example TV entity throughout. Keep both automations disabled until the values distinguish these cases reliably. A generic TV/HDMI label alone is ambiguous. If Smart Hub isn't identifiable, launch manually.
+3. With the TV already on Smart Hub, run `script.afterglow_living_open`. The script waits five seconds for a stable source and launches once by app ID. It waits up to 45 seconds for both TV identity and bridge visibility. If the TV ignores the command, inspect the trace. For a separate supervised test, change only the script's media_content_id to `HaArtTV001.Afterglow@run_app_rest`. Never add a method suffix to the App list. Sideloaded apps may be unavailable through both methods.
+4. Try the same script from standby. A wake can restore the previous input. The script stops if the TV reports anything other than the configured hub after waking. Verify that HDMI remains undisturbed and that losing the bridge never leads to a second launch.
+5. While the gallery is visible, run `script.afterglow_living_close` and switch to HDMI during the 11-second check. The TV should stay on. Repeat without switching and verify standby. The sensor and a new bridge request must agree with the TV, with a visibility report less than three seconds old. Stale TV state can still race a power command. Keep manual power control if results vary.
+
+The 07:00 automation starts only from off. Midnight calls the guarded close script. Both start disabled on every HA restart. No family room power or source actions are included.
 
 ## Development
 
-Run `python3 -m unittest discover -s tests -v`, `node --check tv/app.js` and `node --check tv/coast.js`. For the optional simulated display test install the dependency in ART.md and run `node tests/smoke.cjs` while a fresh default demo is running with exactly the bundled collections. It uses a mock DOM and a real canvas. It changes demo state. It does not test browser CSS, Tizen signing, hardware or a live HA installation.
+Run `python3 -m unittest discover -s tests -v`, `node --check tv/app.js` and `node --check tv/coast.js` and `node tests/tv.cjs`. Install PyYAML and Jinja2 to include the HA template tests. They evaluate the package guards without running HA. For the optional simulated display test install the dependency in ART.md and run `node tests/smoke.cjs` while a fresh default demo is running with exactly the bundled collections. It uses a mock DOM and a real canvas. It changes demo state. It does not test browser CSS, Tizen signing, hardware or a live HA installation.
+
+For a browser test, install playwright-core and Chrome and run `node tests/dashboard.cjs PATH_TO_WWW/afterglow` with the generated covers. The test checks both rooms with simulated HA actions.
 
 See AGENTS.md for design intent and FABLE.md for the local collaboration plan. Git ignores `.local/art/` so private collections stay local. A personal folder with the same name as a bundled collection takes precedence. Only put artwork intended for publication in `gallery/`.

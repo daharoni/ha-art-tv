@@ -99,3 +99,41 @@ class Bridge(unittest.TestCase):
             self.assertNotIn('living-test',settings)
             self.assertEqual(ElementTree.parse(folder/'config.xml').find('{*}access').get('origin'),
                              'http://192.168.1.10:8787')
+
+    def test_failed_selection_preserves_print(self):
+        self.request('control/living', data=dict(action='next'))
+        with patch('server.save_rooms', side_effect=OSError):
+            self.request('control/living', data=dict(action='select', collection='Test'), code=503)
+        self.assertEqual(self.request('tv/living', 'living-test')['item'], 'print:1')
+
+    def test_late_report_after_clear(self):
+        note = self.request('control/living', data=dict(action='postcard', text='Tea?'))['pending']
+        self.request('control/living', data=dict(action='clear'))
+        self.request('tv/living', 'living-test', dict(action='report', visible=True, showing=note))
+        status = self.request('control/living')
+        self.assertFalse(status['active'])
+        self.assertIsNone(status['last_shown'])
+
+    def test_quick_ok_before_poll(self):
+        note = self.request('control/living', data=dict(action='postcard', text='Tea?'))['pending']
+        self.request('tv/living', 'living-test', dict(action='ack', id=note))
+        status = self.request('control/living')
+        self.assertEqual(status['last_shown'], note)
+        self.assertEqual(status['acknowledged'], note)
+        self.assertFalse(status['active'])
+
+    def test_late_poll_cannot_undo_hide_or_renew_heartbeat(self):
+        def report(sequence, visible, client='first'):
+            self.request('tv/living', 'living-test', dict(action='report', client=client,
+                         sequence=sequence, visible=visible, showing='art'))
+        report(2, False)
+        report(1, True)
+        self.assertFalse(self.request('control/living')['active'])
+        report(1, True, 'reloaded')
+        self.assertTrue(self.request('control/living')['active'])
+        screen = self.http.screens['living']
+        with patch('server.time.monotonic', return_value=screen.last_seen + 11):
+            report(1, True, 'reloaded')
+            status = self.request('control/living')
+            self.assertFalse(status['active'])
+            self.assertEqual(status['report_age_ms'], 11000)

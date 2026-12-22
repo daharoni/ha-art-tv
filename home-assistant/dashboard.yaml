@@ -1,0 +1,299 @@
+# Load alongside afterglow.yaml as a second HA package. Adjust the TV entity
+# and verify the app URL in secrets.yaml. Only explicit launch changes source.
+rest_command:
+  afterglow_probe_app:
+    url: !secret afterglow_app_url
+    method: get
+    timeout: 3
+  afterglow_open_app:
+    url: !secret afterglow_app_url
+    method: post
+    timeout: 8
+
+sensor:
+  - platform: rest
+    name: Afterglow gallery
+    unique_id: afterglow_gallery_living
+    resource: !secret afterglow_gallery_url
+    headers:
+      Authorization: !secret afterglow_living_auth
+    scan_interval: 10
+    timeout: 3
+    value_template: "{{ value_json.collection }}"
+    json_attributes: [collections, index, count, label]
+
+script:
+  afterglow_launch:
+    alias: Afterglow · Open on the selected TV
+    description: Switch the powered-on living room TV to Afterglow once. Manual use only.
+    icon: mdi:sail-boat
+    mode: single
+    fields:
+      room: &room
+        name: Room
+        default: living
+        selector:
+          select:
+            options: [living, family]
+    sequence:
+      - variables: &destination
+          destination: "{{ room | default('living') }}"
+      - if: &invalid "{{ destination not in ['living', 'family'] }}"
+        then: &reject
+          - stop: Unknown Afterglow room.
+            error: true
+      - variables:
+          player: "{{ 'media_player.living_room_tv' if destination == 'living' else 'media_player.family_room_afterglow_tv' }}"
+      - if: "{{ states(player) not in ['on', 'playing', 'paused', 'idle'] }}"
+        then:
+          - stop: The selected TV must be set up and on.
+            error: true
+      - action: rest_command.afterglow_status
+        data:
+          room: "{{ destination }}"
+        response_variable: bridge
+      - if: "{{ bridge.status != 200 or bridge.content.active is not boolean }}"
+        then:
+          - stop: Afterglow bridge unavailable.
+            error: true
+      - if: "{{ bridge.content.active and bridge.content.report_age_ms | int(99999) >= 5000 }}"
+        then:
+          - stop: Wait for current TV status before launching.
+            error: true
+      - if: "{{ bridge.content.active }}"
+        then:
+          - variables:
+              confirmation:
+                room: "{{ destination }}"
+                accepted: true
+          - stop: Already visible
+            response_variable: confirmation
+      # The family action is installed separately after that TV is verified.
+      - action: "{{ 'rest_command.afterglow_open_app' if destination == 'living' else 'rest_command.afterglow_open_family_app' }}"
+        response_variable: launch
+      - if: "{{ launch.status < 200 or launch.status >= 300 }}"
+        then:
+          - stop: The TV refused the launch request.
+            error: true
+      - wait_template: "{{ is_state('sensor.afterglow_' ~ destination, 'visible') }}"
+        timeout: "00:00:35"
+      - if: "{{ not wait.completed }}"
+        then:
+          - stop: The TV did not confirm opening Afterglow.
+            error: true
+      - &confirmed
+        variables:
+          confirmation:
+            room: "{{ destination }}"
+            accepted: true
+      - &finish
+        stop: Confirmed by Afterglow
+        response_variable: confirmation
+
+  afterglow_wake:
+    alias: Afterglow · Turn on and open in the living room
+    description: Manual dashboard request only. Send one wake packet and wait for the app endpoint.
+    mode: single
+    sequence:
+      - variables:
+          player: media_player.living_room_tv
+          remote: remote.living_room_tv
+      - condition: template
+        value_template: "{{ room | default('living') == 'living' and is_state(player, 'off') and is_state(remote, 'off') }}"
+      - action: rest_command.afterglow_status
+        data: {room: living}
+        response_variable: before
+      - condition: template
+        value_template: "{{ before.status == 200 and before.content.active is false }}"
+      - action: rest_command.afterglow_probe_app
+        continue_on_error: true
+        response_variable: probe
+      - condition: template
+        value_template: >-
+          {{ probe is not mapping and is_state(player, 'off') and is_state(remote, 'off')
+             and is_state('sensor.afterglow_living', 'idle') }}
+      - action: wake_on_lan.send_magic_packet
+        data:
+          mac: !secret afterglow_living_mac
+      - wait_template: "{{ is_state(player, 'on') and is_state(remote, 'on') }}"
+        timeout: "00:00:45"
+        continue_on_timeout: false
+      - variables:
+          confirmation: {}
+          started: "{{ as_timestamp(states[player].last_changed) }}"
+      - delay: "00:00:05"
+      - action: rest_command.afterglow_probe_app
+        response_variable: awake
+      - condition: template
+        value_template: >-
+          {{ awake.status == 200 and awake.content.visible is boolean
+             and is_state(player, 'on') and is_state(remote, 'on')
+             and as_timestamp(states[player].last_changed) == started
+             and (awake.content.visible or
+                  (state_attr(player, 'source') in [none, 'Smart Hub']
+                   and not state_attr(player, 'app_id') and not state_attr(player, 'app_name')
+                   and not state_attr(player, 'input_source'))) }}
+      - if: "{{ awake.content.visible }}"
+        then:
+          - wait_template: "{{ is_state('sensor.afterglow_living', 'visible') }}"
+            timeout: "00:00:15"
+            continue_on_timeout: false
+          - variables:
+              confirmation: {room: living, accepted: true}
+        else:
+          - action: script.afterglow_launch
+            data: {room: living}
+            response_variable: confirmation
+      - stop: Finished manual wake
+        response_variable: confirmation
+
+  afterglow_collection:
+    alias: Afterglow · Choose a collection
+    icon: mdi:image-multiple
+    mode: queued
+    max: 4
+    fields:
+      room: *room
+      collection:
+        name: Collection
+        required: true
+        selector:
+          text: {multiline: false}
+    sequence:
+      - variables: *destination
+      - if: *invalid
+        then: *reject
+      # The bridge checks membership against its live catalog.
+      - if: "{{ collection is not string or not collection | trim }}"
+        then:
+          - stop: Choose an available collection.
+            error: true
+      - action: rest_command.afterglow
+        data:
+          room: "{{ destination }}"
+          command:
+            action: select
+            collection: "{{ collection }}"
+        response_variable: reply
+      - if: "{{ reply.status != 200 or reply.content.collection != collection }}"
+        then:
+          - stop: The bridge could not select this collection.
+            error: true
+      - action: homeassistant.update_entity
+        target:
+          entity_id: "{{ ['sensor.afterglow_' ~ destination, 'sensor.afterglow_gallery'] }}"
+      - *confirmed
+      - *finish
+
+  afterglow_postcard:
+    alias: Afterglow · Send a postcard
+    icon: mdi:postage-stamp
+    mode: parallel
+    max: 4
+    trace:
+      stored_traces: 0
+    fields:
+      room: *room
+      message:
+        name: Message
+        required: true
+        selector:
+          text:
+            multiline: true
+      seconds:
+        name: Lifetime
+        default: 45
+        selector:
+          number:
+            min: 1
+            max: 3600
+            unit_of_measurement: s
+            mode: box
+    sequence:
+      - variables: *destination
+      - if: *invalid
+        then: *reject
+      - if: "{{ message is not string or not (1 <= message | trim | length <= 120) }}"
+        then:
+          - stop: Use 1 to 120 characters.
+            error: true
+      - &read_live
+        action: rest_command.afterglow_status
+        data:
+          room: "{{ destination }}"
+        response_variable: live
+      - &require_visible
+        if: >-
+          {{ live.status != 200 or live.content.active is not true
+             or live.content.report_age_ms | int(99999) >= 5000 }}
+        then:
+          - stop: Open Afterglow on the TV first.
+            error: true
+      - action: rest_command.afterglow
+        data:
+          room: "{{ destination }}"
+          command: "{{ dict(action='postcard', text=message | trim, seconds=seconds | default(45) | int(0)) }}"
+        response_variable: reply
+      - if: "{{ reply.status != 200 or not reply.content.pending }}"
+        then:
+          - stop: The bridge did not accept the postcard.
+            error: true
+      - action: homeassistant.update_entity
+        target:
+          entity_id: "{{ 'sensor.afterglow_' ~ destination }}"
+      - *confirmed
+      - *finish
+
+  afterglow_playback:
+    alias: Afterglow · Adjust the exhibition
+    icon: mdi:skip-next
+    mode: queued
+    max: 5
+    fields:
+      room: *room
+      operation:
+        name: Control
+        required: true
+        selector:
+          select:
+            options: [previous, next, pause, resume, interval, clear]
+      seconds:
+        name: Rotation interval
+        selector:
+          number:
+            min: 5
+            max: 86400
+            unit_of_measurement: s
+            mode: box
+    sequence:
+      - variables: *destination
+      - if: *invalid
+        then: *reject
+      - if: "{{ operation not in ['previous', 'next', 'pause', 'resume', 'interval', 'clear'] }}"
+        then:
+          - stop: Unknown playback control.
+            error: true
+      - if: "{{ operation == 'interval' and not (5 <= seconds | default(0) | int(0) <= 86400) }}"
+        then:
+          - stop: Use a rotation interval between 5 and 86400 seconds.
+            error: true
+      - if: "{{ operation != 'clear' }}"
+        then:
+          - *read_live
+          - *require_visible
+      - action: rest_command.afterglow
+        data:
+          room: "{{ destination }}"
+          command: >-
+            {{ dict(action=operation, seconds=seconds | default(0) | int(0))
+               if operation == 'interval' else dict(action=operation) }}
+        response_variable: reply
+      - if: "{{ reply.status != 200 }}"
+        then:
+          - stop: The bridge could not apply that change.
+            error: true
+      - action: homeassistant.update_entity
+        target:
+          entity_id: "{{ ['sensor.afterglow_' ~ destination, 'sensor.afterglow_gallery'] }}"
+      - *confirmed
+      - *finish

@@ -1,7 +1,17 @@
 # Home Assistant package. Replace 192.168.1.50 with the bridge address.
 rest_command:
+  afterglow_status:
+    url: "http://192.168.1.50:8787/control/{{ room if room in ['living', 'family'] else 'invalid' }}"
+    headers:
+      Authorization: !secret afterglow_auth
+    timeout: 3
+  afterglow_living_status:
+    url: "http://192.168.1.50:8787/control/living"
+    headers:
+      Authorization: !secret afterglow_auth
+    timeout: 3
   afterglow:
-    url: "http://192.168.1.50:8787/control/{{ room }}"
+    url: "http://192.168.1.50:8787/control/{{ room if room in ['living', 'family'] else 'invalid' }}"
     method: post
     headers:
       Authorization: !secret afterglow_auth
@@ -17,7 +27,8 @@ sensor:
     headers:
       Authorization: !secret afterglow_auth
     scan_interval: 5
-    value_template: "{{ 'visible' if value_json.active else 'idle' }}"
+    timeout: 3
+    value_template: "{{ 'visible' if value_json.active is true else 'idle' if value_json.active is false else 'unknown' }}"
     json_attributes: [collection, interval, paused, showing, last_postcard, last_shown, acknowledged, pending]
   - platform: rest
     name: Afterglow living
@@ -26,5 +37,6 @@ sensor:
     headers:
       Authorization: !secret afterglow_auth
     scan_interval: 5
-    value_template: "{{ 'visible' if value_json.active else 'idle' }}"
+    timeout: 3
+    value_template: "{{ 'visible' if value_json.active is true else 'idle' if value_json.active is false else 'unknown' }}"
     json_attributes: [collection, interval, paused, showing, last_postcard, last_shown, acknowledged, pending]

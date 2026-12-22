@@ -13,9 +13,9 @@ vm.runInThisContext(fs.readFileSync('tv/app.js','utf8'));
 const pause=ms=>new Promise(r=>setTimeout(r,ms)), press=keyCode=>events.keydown({keyCode,preventDefault(){}});
 async function settle(){for(let i=0;i<180 && (pending||busy||queue.length);i++) await pause(25);assert.equal(pending,null);assert.equal(current.item,painted)}
 (async()=>{
-await settle();assert.equal(current.collections.length,5);
-press(40);press(40);press(13);await settle();console.log(nodes['h1'].textContent);
-press(13);await settle();assert.equal(current.paused,true);
+await settle();assert.equal(current.collections.length,10);
+press(40);press(40);press(13);await settle();assert.equal(nodes.nav.className,'hung');console.log(nodes['#tag2'].textContent);
+press(13);press(13);await settle();assert.equal(current.paused,true);
 press(13);await settle();assert.equal(current.paused,false);
 let count=0;
 for(const collection of current.collections){
@@ -25,7 +25,7 @@ for(const collection of current.collections){
   if(i+1<current.count){press(39);await settle()}
  }
 }
-console.log('Rendered',count);
+assert.equal(count,48);console.log('Rendered',count);
 const control=async(command)=>await(await fetch(window.screenConfig.base+'/control/family',{method:command?'POST':'GET',headers:{Authorization:'Bearer demo'},body:JSON.stringify(command)})).json();
 const id=(await control({action:'postcard',text:'Dinner?'})).pending;
 await sync();await sync();assert.equal((await control()).showing,id);

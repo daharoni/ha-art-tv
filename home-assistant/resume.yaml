@@ -1,0 +1,120 @@
+# Include as a package alongside dashboard.yaml. Replace both living_room_tv entities.
+# The first run only observes. Enable resume after a supervised standby test.
+input_boolean:
+  afterglow_auto_resume:
+    name: Afterglow · Automatic resume
+    icon: mdi:weather-sunset-up
+
+automation:
+  - id: afterglow_art_at_standby
+    alias: Afterglow · Remember art at standby
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: media_player.living_room_tv
+        id: power
+        from: "on"
+        to: "off"
+      # The app can go idle a few seconds before Samsung reports standby.
+      - trigger: state
+        entity_id: sensor.afterglow_living
+        id: art
+        from: visible
+        to: idle
+    conditions:
+      - condition: template
+        value_template: >-
+          {% set power = trigger.id == 'power' %}
+          {% set tv = trigger.from_state if power else states.media_player.living_room_tv %}
+          {{ (is_state('sensor.afterglow_living','visible') if power else tv.state == 'on')
+             and tv.attributes.source | default(none) in [none, 'Afterglow']
+             and tv.attributes.app_name | default(none) in [none, 'Afterglow']
+             and tv.attributes.app_id | default(none) in [none, 'HaArtTV001.Afterglow']
+             and not tv.attributes.input_source | default(none) }}
+    actions:
+      - if: "{{ trigger.id == 'art' }}"
+        then:
+          - wait_for_trigger:
+              - trigger: state
+                entity_id: media_player.living_room_tv
+                to: null
+              - trigger: state
+                entity_id: sensor.afterglow_living
+                to: null
+            timeout: "00:00:10"
+            continue_on_timeout: false
+          - condition: template
+            value_template: >-
+              {{ wait.trigger.entity_id == 'media_player.living_room_tv'
+                 and wait.trigger.from_state.state == 'on' and wait.trigger.to_state.state == 'off'
+                 and wait.trigger.from_state.attributes.source | default(none) in [none, 'Afterglow'] }}
+      - variables:
+          off_at: "{{ as_timestamp(states.media_player.living_room_tv.last_changed) }}"
+      - wait_template: >-
+          {{ not is_state('media_player.living_room_tv','off')
+             or (is_state('remote.living_room_tv','off') and is_state('sensor.afterglow_living','idle')) }}
+        timeout: "00:00:45"
+        continue_on_timeout: false
+      - condition: state
+        entity_id: media_player.living_room_tv
+        state: "off"
+      - wait_template: >-
+          {{ not is_state('media_player.living_room_tv','off')
+             or not is_state('remote.living_room_tv','off')
+             or not is_state('sensor.afterglow_living','idle')
+             or (9 <= now().hour < 20 and states('zone.home') | int(0) > 0
+                 and as_timestamp(now()) - as_timestamp(states.remote.living_room_tv.last_changed) >= 3600
+                 and as_timestamp(now()) - off_at >= 3600) }}
+        timeout: "24:00:00"
+        continue_on_timeout: false
+      - condition: template
+        value_template: >-
+          {{ is_state('media_player.living_room_tv','off')
+             and as_timestamp(states.media_player.living_room_tv.last_changed) == off_at
+             and is_state('remote.living_room_tv','off') and is_state('sensor.afterglow_living','idle') }}
+      - event: afterglow_living_resume_candidate
+        event_data:
+          off_at: "{{ off_at }}"
+
+  - id: afterglow_daylight_resume
+    alias: Afterglow · Daylight resume
+    mode: single
+    triggers:
+      - trigger: event
+        event_type: afterglow_living_resume_candidate
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ this.attributes.last_triggered | default(none) is none
+             or as_local(this.attributes.last_triggered).date() < now().date() }}
+      - condition: template
+        value_template: &eligible >-
+          {{ 9 <= now().hour < 20 and states('zone.home') | int(0) > 0
+             and is_state('media_player.living_room_tv','off') and is_state('remote.living_room_tv','off')
+             and is_state('sensor.afterglow_living','idle') and is_state('script.afterglow_wake','off')
+             and as_timestamp(states.media_player.living_room_tv.last_changed) == trigger.event.data.off_at
+             and as_timestamp(now()) - trigger.event.data.off_at >= 3600
+             and as_timestamp(now()) - as_timestamp(states.remote.living_room_tv.last_changed) >= 3600 }}
+    actions:
+      - if: "{{ not is_state('input_boolean.afterglow_auto_resume','on') }}"
+        then:
+          - stop: Observation only. Art was visible at standby and the room qualified for resume.
+      - action: rest_command.afterglow_status
+        data: {room: living}
+        response_variable: bridge
+      - condition: template
+        value_template: "{{ bridge.status == 200 and bridge.content.active is false }}"
+      - action: rest_command.afterglow_probe_app
+        continue_on_error: true
+        response_variable: probe
+      - condition: template
+        value_template: "{{ probe is not mapping and is_state('input_boolean.afterglow_auto_resume','on') }}"
+      - condition: template
+        value_template: *eligible
+      # A magic packet cannot switch inputs. Leave any resumed source alone.
+      - action: wake_on_lan.send_magic_packet
+        data:
+          mac: !secret afterglow_living_mac
+      - wait_template: "{{ is_state('sensor.afterglow_living','visible') }}"
+        timeout: "00:01:00"
+        continue_on_timeout: false
