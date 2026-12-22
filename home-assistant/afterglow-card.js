@@ -128,7 +128,7 @@ class AfterglowCard extends HTMLElement {
             <div id="effects" hidden>
               ${effects.map(([key,label])=>`<div><label for="${key}">${label}</label>
                 <input type="range" min="0" max="200" id="${key}"><output for="${key}"></output></div>`).join('')}
-              <span>Paint texture catches the light on selected Van Gogh oils.</span>
+              <span>Paint texture catches the light on selected paintings.</span>
             </div>
           </div>
           <h2>Collections</h2><div id="list"></div>
@@ -305,7 +305,8 @@ class AfterglowCard extends HTMLElement {
     this.lamp=fields?.lamp===true;
     q('#lighting').hidden=!levels;
     q('#effects').hidden=levels?.texture==null;
-    q('#effects span').textContent=!this.lamp?'Turn on Picture light to adjust the lamp and texture.':fields?.texture>0?'Catching light on this painting.':'Paint texture is available on selected Van Gogh oils.';
+    q('#effects span').textContent=!this.lamp?'Turn on Picture light to adjust the lamp and texture.':!visible?'Paint texture is available on selected paintings.':
+      !levels?.texture?'Texture is off.':fields?.texture>0?'Catching light on this painting.':'Picture light only · Texture stays off on smooth works and prints.';
     q('#lamp').setAttribute('aria-pressed',String(this.lamp));
     q('#lamp').textContent='Picture light · '+(this.lamp?'On':'Off');
     q('#defaults').disabled=q('#lamp').disabled=!!this.busy||!valid;

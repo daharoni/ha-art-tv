@@ -94,14 +94,73 @@ function ridge(data, i, offset) {
 }
 
 let reliefKey=null, reliefTimer, texture=0;
-const impasto=new Set([...windows.keys()].filter(title=>title.startsWith('Vincent van Gogh —') && !title.endsWith('The Bedroom')));
+// Scale the shared slider for each reproduction. A missing entry means lamp only.
+// Match both collection and full label so a personal folder cannot inherit a treatment.
+const impasto = new Map([
+  ["Color and form", new Map([
+    ["Marsden Hartley — The Last of New England—The Beginning of New Mexico", 0.8],
+    ["Arthur Wesley Dow — Boats at Rest", 0.7],
+    ["Marsden Hartley — Still Life No. 3", 0.6],
+    ["Paul Cézanne — The Bay of Marseille, Seen from L'Estaque", 0.7],
+  ])],
+  ["Color in concert", new Map([
+    ["Wassily Kandinsky — Painting with Troika", 0.75],
+    ["Wassily Kandinsky — Houses at Murnau", 0.85],
+    ["Wassily Kandinsky — Composition VII", 0.65],
+  ])],
+  ["Modern masters", new Map([
+    ["Wassily Kandinsky — Landscape with Two Poplars", 0.55],
+    ["Marsden Hartley — Movement No. 10", 0.7],
+    ["Piet Mondrian — Farm near Duivendrecht", 0.9],
+  ])],
+  ["Monet • Haystacks", new Map([
+    ["Claude Monet — Stacks of Wheat (End of Summer)", 0.95],
+    ["Claude Monet — Stacks of Wheat (End of Day, Autumn)", 0.45],
+    ["Claude Monet — Stack of Wheat (Snow Effect, Overcast Day)", 0.65],
+    ["Claude Monet — Stacks of Wheat (Sunset, Snow Effect)", 0.95],
+    ["Claude Monet — Stack of Wheat (Thaw, Sunset)", 0.85],
+  ])],
+  ["Monet • Water and light", new Map([
+    ["Claude Monet — Water Lily Pond", 0.8],
+    ["Claude Monet — The Beach at Sainte-Adresse", 0.85],
+    ["Claude Monet — Boats on the Beach at Étretat", 1],
+    ["Claude Monet — The Petite Creuse River", 0.85],
+  ])],
+  ["Paris to the coast", new Map([
+    ["Camille Pissarro — The Place du Havre, Paris", 0.95],
+    ["Childe Hassam — The Little Pond, Appledore", 0.85],
+    ["Pierre-Auguste Renoir — Seascape", 0.65],
+  ])],
+  ["Salt air", new Map([
+    ["Winslow Homer — The Herring Net", 0.5],
+  ])],
+  ["Sunday by the river", new Map([
+    ["Paul Signac — Les Andelys, Côte d'Aval", 0.6],
+    ["Alfred Sisley — The Seine at Port-Marly, Piles of Sand", 0.8],
+    ["Alfred Sisley — Watering Place at Marly", 1],
+    ["Georges Seurat — Final Study for ‘Bathers at Asnières’", 0.85],
+    ["Vincent van Gogh — Fishing in Spring, the Pont de Clichy", 0.95],
+  ])],
+  ["Van Gogh", new Map([
+    ["Vincent van Gogh — Wheatfield with Crows", 1],
+    ["Vincent van Gogh — Wheat Field with Cypresses", 1],
+    ["Vincent van Gogh — The Poet's Garden", 1],
+    ["Vincent van Gogh — The Bedroom", 0.85],
+  ])],
+]);
+function reliefStrength(view) {
+  const group = impasto.get(view.collection);
+  return group && view.label && group.get(view.label.normalize('NFC')) || 0;
+}
+let paintBounds = null;
 function clearRelief() {
   clearTimeout(reliefTimer);
   reliefKey=null;
   $('#relief').hidden=true;
 }
 function illuminate() {
-  if (!lamp || !texture || !painted || document.hidden || current.item!==painted || !impasto.has(current.label)) {
+  const gain = current && reliefStrength(current);
+  if (!lamp || !texture || !painted || document.hidden || !gain || current.item!==painted || !paintBounds) {
     clearRelief();
     return;
   }
@@ -110,30 +169,38 @@ function illuminate() {
   reliefKey=painted;
   const layer=$('#relief'), w=canvas.width, h=canvas.height;
   const row=w*4;
-  let y=3;
+  const [left,top,right,bottom]=paintBounds;
+  let y=top;
+  // Carry shadows across strip boundaries without leaving a line every 48 rows.
+  const carry=new Uint8ClampedArray(row);
   // Work only on a new hanging, in small strips to keep remote input responsive.
   function strip() {
     if (document.hidden || reliefKey!==painted || !lamp) return;
     try {
-      const count=Math.min(48,h-3-y), ctx=layer.getContext('2d');
+      const count=Math.min(48,bottom-y), ctx=layer.getContext('2d');
+      // Clear the old footprint too when the next painting has a wider mat.
+      if(y===top) ctx.clearRect(0,0,w,h);
       const pixels=canvas.getContext('2d').getImageData(0,y-3,w,count+6).data;
       const out=ctx.createImageData(w,count), d=out.data;
+      d.set(carry);
+      carry.fill(0);
       for (let j=0;j<count;j++) {
         const height=1-.60*(y+j)/h;
-        for(let x=3;x<w-3;x++) {
+        for(let x=left;x<right;x++) {
           const i=(j+3)*row+x*4, k=i-3*row;
           const direction=x<w/2 ? row-4 : row+4;
           const strength=Math.max(ridge(pixels,i,row*2),.8*ridge(pixels,i,direction*2));
           if (!strength) continue;
-          const shine=strength*height*(1-.55*Math.pow(2*x/w-1,2));
+          const shine=gain*strength*height*(1-.55*Math.pow(2*x/w-1,2));
           // A warm glint on the upper lip, a much softer shadow just below.
           d[k]=255; d[k+1]=239; d[k+2]=203; d[k+3]=204*shine;
           if(j+1<count) d[k+row+3]=84*shine;
+          else carry[x*4+3]=84*shine;
         }
       }
       ctx.putImageData(out,0,y);
       y+=count;
-      if(y<h-3) reliefTimer=setTimeout(strip,8);
+      if(y<bottom) reliefTimer=setTimeout(strip,8);
       else layer.hidden=false;
     } catch (_) { layer.hidden=true; } // Low-memory TVs keep the broad lamp.
   }
@@ -159,6 +226,11 @@ const renderers = {
       const scale = Math.min(canvas.width/sw, canvas.height/sh);
       const w = scale*sw, h = scale*sh;
       const ctx = canvas.getContext('2d');
+      // Keep the ridge samples and shadows inside the actual paint in either frame mode.
+      const mat = !fill && image.width===3840 && image.height===2160 && windows.get(current.label);
+      const dx = Math.ceil((canvas.width-(mat ? mat[0]*scale : w))/2)+4;
+      const dy = Math.ceil((canvas.height-(mat ? mat[1]*scale : h))/2)+4;
+      paintBounds = [dx,dy,canvas.width-dx,canvas.height-dy];
       ctx.fillStyle = '#e3d8c1'; ctx.fillRect(0,0,canvas.width,canvas.height);
       ctx.drawImage(image,x,y,sw,sh,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
     } finally { URL.revokeObjectURL(url); }
@@ -399,6 +471,7 @@ document.addEventListener('keydown', event => {
         fill = draftFill;
         try { window.localStorage.setItem(framingKey,fill?'fill':'frame'); } catch (_) {}
         if (!current.item.startsWith('print:')) {
+          clearRelief();
           painted = null;
           retryAt = 0;
           artwork(current.item);

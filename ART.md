@@ -82,6 +82,22 @@ These 24 landscape images are the 3000-pixel-wide JPEGs served by the Art Instit
 
 [The Last of New England—The Beginning of New Mexico](https://www.artic.edu/artworks/65925) · [Boats at Rest](https://www.artic.edu/artworks/121377) · [Te raau rahi (The Big Tree)](https://www.artic.edu/artworks/111062) · [Still Life No. 3](https://www.artic.edu/artworks/65940) · [The Bay of Marseille, Seen from L'Estaque](https://www.artic.edu/artworks/16487) · [Flower Clouds](https://www.artic.edu/artworks/76395)
 
+## How the paint catches the light
+
+Picture light is available on every work. Paint texture adds a small warm highlight and a cooler shadow on selected oils. The TV estimates brushwork from the photograph. The texture slider retains its value across collections. Start around 75%. The strongest strokes in *Watering Place at Marly* receive the full setting, while the softer dabs in *Seascape* receive 65% of it.
+
+We compared widescreen crops with texture off, at 50% and at 100%. We left it off where the main effect was to illuminate paper, canvas weave, age cracks, flat geometry or atmospheric haze. The TV uses a collection and title list in `tv/app.js`. Unlisted works get only the broad light. No texture is drawn on the mat.
+
+- **Color and form** · The Last of New England—The Beginning of New Mexico · Boats at Rest · Still Life No. 3 · The Bay of Marseille, Seen from L'Estaque
+- **Color in concert** · Painting with Troika · Houses at Murnau · Composition VII
+- **Modern masters** · Landscape with Two Poplars · Movement No. 10 · Farm near Duivendrecht
+- **Monet • Haystacks** · Stacks of Wheat (End of Summer) · Stacks of Wheat (End of Day, Autumn) · Stack of Wheat (Snow Effect, Overcast Day) · Stacks of Wheat (Sunset, Snow Effect) · Stack of Wheat (Thaw, Sunset)
+- **Monet • Water and light** · Water Lily Pond · The Beach at Sainte-Adresse · Boats on the Beach at Étretat · The Petite Creuse River
+- **Paris to the coast** · The Place du Havre, Paris · The Little Pond, Appledore · Seascape
+- **Salt air** · The Herring Net
+- **Sunday by the river** · Les Andelys, Côte d'Aval · The Seine at Port-Marly, Piles of Sand · Watering Place at Marly · Final Study for ‘Bathers at Asnières’ · Fishing in Spring, the Pont de Clichy
+- **Van Gogh** · Wheatfield with Crows · Wheat Field with Cypresses · The Poet's Garden · The Bedroom
+
 ## Future study · The tide book
 
 Try a generative companion to Pacific coast. At breakfast the water just reaches a pale seam in the rock. Come back for coffee and a little more of the seam has slipped under. Keep the boat, headlands and paper grain fixed. Let only the waterline and a few reflected marks change.
