@@ -8,6 +8,9 @@ function boot(room='family') {
   let now = 1e6, ids = 0;
   const timers = new Map(), nodes = {}, events = {}, calls = [];
   const ctx2d = {fillRect() {}, drawImage() {}};
+  nodes['#relief'] = {style:{}};
+  nodes['#lamp'] = {style:{}};
+  nodes['#shade'] = {style:{}};
   nodes.canvas = {width:1920, height:1080, getContext:() => ctx2d};
   nodes['.stamp canvas'] = {getContext:() => ctx2d};
   const document = {hidden:false,
@@ -16,7 +19,7 @@ function boot(room='family') {
   // mode: ok, down, hang or hold. image: ok, bad or hang. deaf ignores aborts, like a reply already in transit.
   const bridge = {mode:'ok', image:'ok', deaf:false, held:null, paused:false, collection:'Pacific coast',
     index:0, note:null, acknowledged:null, exits:0};
-  const view = () => ({paused:bridge.paused, collections:Object.keys(items), collection:bridge.collection,
+  const view = () => ({lamp:bridge.lamp,brightness:bridge.brightness,paused:bridge.paused, collections:Object.keys(items), collection:bridge.collection,
     item:items[bridge.collection][bridge.index], index:bridge.index, count:items[bridge.collection].length,
     note:bridge.note && {...bridge.note}, acknowledged:bridge.acknowledged});
   function apply(c) {
@@ -90,6 +93,35 @@ function boot(room='family') {
 const UP = 38, DOWN = 40, LEFT = 37, RIGHT = 39, OK = 13, BACK = 10009;
 const tests = [];
 const test = (name, run) => tests.push([name, run]);
+
+test('shade follows the room and reports the applied value', async () => {
+  const t=boot('living');
+  await t.advance(0);
+  assert.equal(t.nodes['#shade'].style.opacity,'0');
+  t.bridge.lamp=true;
+  t.bridge.brightness=30;
+  await t.advance(3100);
+  assert.equal(t.nodes['#shade'].style.opacity,'0.7');
+  assert.equal(t.sent('report').at(-1).brightness,30);
+  assert.equal(t.nodes['#lamp'].style.opacity,'0.75');
+  assert.equal(t.nodes['#relief'].style.opacity,'0.55');
+  assert.equal(t.nodes['#relief'].hidden,true);
+  t.bridge.lamp=false;
+  t.bridge.brightness=0;
+  await t.advance(1600);
+  assert.equal(t.nodes['#lamp'].style.opacity,'0');
+  assert.equal(t.nodes['#shade'].style.opacity,'0.7');
+});
+
+test('ridge detection rejects flat fields, pigment edges and hue shifts', () => {
+  const t=boot();
+  const strength=a=>t.peek('ridge('+JSON.stringify(a)+',4,4)');
+  const grey=v=>[v,v,v,255];
+  assert.equal(strength([...grey(50),...grey(50),...grey(50)]),0);
+  assert.equal(strength([...grey(50),...grey(100),...grey(100)]),0);
+  assert.equal(strength([...grey(50),150,50,50,255,...grey(50)]),0);
+  assert(strength([...grey(50),...grey(78),...grey(50)])>.9);
+});
 
 test('fill stays inside each mount and keeps the canvas aspect ratio', async () => {
   const t = boot('living');
@@ -324,7 +356,7 @@ test('suspend clears overlays and queued presses, reports hidden and stops polli
   t.visible(true);
   await t.advance(0);
   assert.equal(t.calls.length, quiet+1);
-  assert.deepEqual(t.calls[quiet], {action:'report', client:hidden.client, sequence:hidden.sequence+1, visible:true, showing:'art'});
+  assert.deepEqual(t.calls[quiet], {action:'report', lamp:false, texture:0, brightness:100, client:hidden.client, sequence:hidden.sequence+1, visible:true, showing:'art'});
   assert.equal(t.sent('next').length, 0);
   await t.advance(1500);
   assert.equal(t.calls.length, quiet+2);

@@ -1,6 +1,6 @@
 // Optional. Run from project root with a fresh local demo and @napi-rs/canvas installed. This changes demo state.
 const {createCanvas,loadImage}=require('@napi-rs/canvas'),fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const canvas=createCanvas(1920,1080), nodes={canvas,'.stamp canvas':createCanvas(152,180)},events={};
+const canvas=createCanvas(1920,1080), nodes={canvas,'#relief':{style:{},hidden:true},'#shade':{style:{}},'#lamp':{style:{}},'.stamp canvas':createCanvas(152,180)},events={};
 global.document={hidden:false, querySelector:key=>nodes[key]??={hidden:true}, addEventListener:(k,func)=>events[k]=func};
 global.window={screenConfig:{base:"http://127.0.0.1:8787",key:"demo",room:"family"}};
 global.location={search:""};
@@ -13,7 +13,7 @@ vm.runInThisContext(fs.readFileSync('tv/app.js','utf8'));
 const pause=ms=>new Promise(r=>setTimeout(r,ms)), press=keyCode=>events.keydown({keyCode,preventDefault(){}});
 async function settle(){for(let i=0;i<180 && (pending||busy||queue.length);i++) await pause(25);assert.equal(pending,null);assert.equal(current.item,painted)}
 (async()=>{
-await settle();assert.equal(current.collections.length,10);
+await settle();assert.equal(current.collections.length,16);
 press(40);press(40);press(13);await settle();assert.equal(nodes.nav.className,'hung');console.log(nodes['#tag2'].textContent);
 press(13);press(13);await settle();assert.equal(current.paused,true);
 press(13);await settle();assert.equal(current.paused,false);
@@ -25,7 +25,7 @@ for(const collection of current.collections){
   if(i+1<current.count){press(39);await settle()}
  }
 }
-assert.equal(count,48);console.log('Rendered',count);
+assert.equal(count,84);console.log('Rendered',count);
 const control=async(command)=>await(await fetch(window.screenConfig.base+'/control/family',{method:command?'POST':'GET',headers:{Authorization:'Bearer demo'},body:JSON.stringify(command)})).json();
 const id=(await control({action:'postcard',text:'Dinner?'})).pending;
 await sync();await sync();assert.equal((await control()).showing,id);

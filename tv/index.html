@@ -50,10 +50,20 @@ letter-spacing:.12em;color:#84391e;padding:.33vw .6vw;border:.26vw double curren
 #hint {position:absolute;left:11vw;top:54.5%;max-width:36vw;font:1.5vw sans-serif;line-height:1.35;white-space:pre-wrap}
 .sending #hint {font-style:italic}
 #place {position:absolute;left:4.6vw;top:54.5%;width:4.6vw;text-align:center;font:1.1vw sans-serif;color:#c2d0c7}
+#lamp,#shade {position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;
+transition:opacity 1.2s ease}
+#relief {transition:opacity .7s ease}
+#shade {background:black;opacity:.45}
+#lamp {opacity:0;background:
+ radial-gradient(ellipse 63% 97% at 50% -8%,rgba(255,218,152,.13),rgba(255,214,157,.045) 52%,transparent 84%),
+ radial-gradient(ellipse 76% 108% at 50% 8%,transparent 18%,rgba(23,13,7,.06) 56%,rgba(10,7,5,.24) 90%,rgba(6,4,3,.36) 115%)}
 </style>
 </head>
 <body>
 <canvas width="1920" height="1080" aria-label="A coastal landscape"></canvas>
+<canvas id="relief" width="1920" height="1080" hidden aria-hidden="true"></canvas>
+<div id="lamp" aria-hidden="true"></div>
+<div id="shade" aria-hidden="true"></div>
 <main hidden><article><small>House post</small><div class="stamp"><canvas width="152" height="180" aria-hidden="true"></canvas></div><p></p>
 <footer><span id="to"></span><span>OK to mark as seen</span></footer></article></main>
 <nav hidden><div class="tag" id="tag0"></div><div class="tag" id="tag1"></div><div class="tag" id="tag2"></div>

@@ -1,5 +1,5 @@
 name: Afterglow
-version: "0.1.0"
+version: "0.2.2"
 slug: afterglow
 description: Local gallery and postcard bridge for Afterglow displays
 arch: [aarch64, amd64]

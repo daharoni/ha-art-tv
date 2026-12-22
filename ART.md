@@ -1,6 +1,6 @@
 # The first hanging
 
-The gallery contains 45 JPEGs and three locally drawn coastal prints. The first 15 museum works are centered on 4K mats. The 24 newer landscape reproductions retain their original aspect ratios. Six original prints are full-bleed 4K. Framed shows the whole composition. Fill screen crops proportionally to 16∶9, skipping the baked-in mats on the original museum set. The files have no labels baked into them. OK reveals the title.
+The gallery contains 81 JPEGs and three locally drawn coastal prints. The first 15 museum works are centered on 4K mats. The 60 unmatted reproductions retain their original aspect ratios. Six original prints are full-bleed 4K. Framed shows the whole composition. Fill screen crops proportionally to 16∶9, skipping the baked-in mats on the original museum set. The files have no labels baked into them. OK reveals the title.
 
 The Art Institute of Chicago API flagged the Chicago selections as public domain. The Met record flagged its work as public domain. The two Wikimedia Commons file pages provide their source and public-domain notices. Links below go to the source records. tools/museum.json records exact download URLs and filenames.
 
@@ -53,6 +53,34 @@ These 24 landscape images are the 3000-pixel-wide JPEGs served by the Art Instit
 [Water Lily Pond](https://www.artic.edu/artworks/97933) · [Waterloo Bridge, Sunlight Effect](https://www.artic.edu/artworks/20701) · [The Beach at Sainte-Adresse](https://www.artic.edu/artworks/14598) · [Charing Cross Bridge, London](https://www.artic.edu/artworks/16544) · [Boats on the Beach at Étretat](https://www.artic.edu/artworks/59927) · [The Petite Creuse River](https://www.artic.edu/artworks/81546)
 
 **Night garden** is a set of three original botanical prints. Look for a pale moth over the alliums, the moon beside the bamboo trellis, and a broken reflection between the lotus pads. The seed stays fixed for each composition. Rebuild the three JPEGs with `node tools/night-garden.cjs "gallery/Night garden"` using the canvas dependency above. This overwrites the three named prints.
+
+## Six widescreen collections
+
+[Source manifest](tools/salon.json) includes dates, artists, original download URLs and museum or Commons records for all 36 works. The Art Institute of Chicago selections carry its public domain flag. National Gallery of Art, Washington images have openaccess=1 in its published image data. The Commons file pages document the four remaining reproductions. Composition VII is reduced to 3840 pixels wide for the TV. All preserve the original aspect ratio in Framed mode.
+
+**Color in concert**
+
+[Composition VIII](https://commons.wikimedia.org/wiki/File%3AKandinsky_-_Composition_8%2C_July_1923.jpg) · [Painting with Troika](https://www.artic.edu/artworks/8983) · [Composition VI](https://commons.wikimedia.org/wiki/File%3AKandinsky_-_Composition_VI%2C_1913%2C_%D0%93%D0%AD-9662.jpg) · [Houses at Murnau](https://www.artic.edu/artworks/129849) · [Composition VII](https://commons.wikimedia.org/wiki/File%3AComposition_VII_-_Wassily_Kandinsky%2C_GAC.jpg) · [Large Blue Horses](https://commons.wikimedia.org/wiki/File%3AFranz_Marc_-_Die_gro%C3%9Fen_blauen_Pferde_1911.jpg)
+
+**Paris to the coast**
+
+[The Harbor at Lorient](https://www.nga.gov/artworks/52192-harbor-lorient) · [The Place du Havre, Paris](https://www.artic.edu/artworks/81551) · [Boulevard Héloïse, Argenteuil](https://www.nga.gov/artworks/52226-boulevard-heloise-argenteuil) · [The Little Pond, Appledore](https://www.artic.edu/artworks/105462) · [Cliffs at Pourville](https://www.nga.gov/artworks/66425-cliffs-pourville) · [Seascape](https://www.artic.edu/artworks/81557)
+
+**The great outdoors**
+
+[Autumn - On the Hudson River](https://www.nga.gov/artworks/46474-autumn-hudson-river) · [Mount Corcoran](https://www.nga.gov/artworks/166428-mount-corcoran) · [El Rio de Luz (The River of Light)](https://www.nga.gov/artworks/50299-el-rio-de-luz-river-light) · [Lake Lucerne](https://www.nga.gov/artworks/71503-lake-lucerne) · [Niagara](https://www.nga.gov/artworks/166436-niagara) · [Newport Mountain, Mount Desert](https://www.nga.gov/artworks/126131-newport-mountain-mount-desert)
+
+**The Grand Tour**
+
+[The Dogana and Santa Maria della Salute, Venice](https://www.nga.gov/artworks/46089-dogana-and-santa-maria-della-salute-venice) · [The Porta Portello, Padua](https://www.nga.gov/artworks/46152-porta-portello-padua) · [The Gulf of Salerno](https://www.artic.edu/artworks/180711) · [Monte Pincio, Rome](https://www.artic.edu/artworks/45267) · [Approach to Venice](https://www.nga.gov/artworks/117-approach-venice) · [View of Lucerne](https://www.artic.edu/artworks/11442)
+
+**Sunday by the river**
+
+[Les Andelys, Côte d'Aval](https://www.artic.edu/artworks/122130) · [The Seine at Port-Marly, Piles of Sand](https://www.artic.edu/artworks/16633) · [A Sunday on La Grande Jatte — 1884](https://www.artic.edu/artworks/27992) · [Watering Place at Marly](https://www.artic.edu/artworks/37741) · [Final Study for "Bathers at Asnières"](https://www.artic.edu/artworks/20199) · [Fishing in Spring, the Pont de Clichy (Asnières)](https://www.artic.edu/artworks/109314)
+
+**Color and form**
+
+[The Last of New England—The Beginning of New Mexico](https://www.artic.edu/artworks/65925) · [Boats at Rest](https://www.artic.edu/artworks/121377) · [Te raau rahi (The Big Tree)](https://www.artic.edu/artworks/111062) · [Still Life No. 3](https://www.artic.edu/artworks/65940) · [The Bay of Marseille, Seen from L'Estaque](https://www.artic.edu/artworks/16487) · [Flower Clouds](https://www.artic.edu/artworks/76395)
 
 ## Future study · The tide book
 

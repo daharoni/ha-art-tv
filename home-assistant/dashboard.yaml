@@ -22,6 +22,28 @@ sensor:
     value_template: "{{ value_json.collection }}"
     json_attributes: [collections, index, count, label]
 
+rest:
+  - resource: !secret afterglow_living_url
+    headers: &control_headers
+      Authorization: !secret afterglow_auth
+    scan_interval: 5
+    timeout: 3
+    sensor:
+      - &light_sensor
+        name: Afterglow brightness living
+        unique_id: afterglow_brightness_living
+        value_template: "{{ value_json.brightness }}"
+        unit_of_measurement: "%"
+        json_attributes: [light, applied, levels, lamp, lit, texture]
+  - resource: !secret afterglow_family_url
+    headers: *control_headers
+    scan_interval: 5
+    timeout: 3
+    sensor:
+      - <<: *light_sensor
+        name: Afterglow brightness family
+        unique_id: afterglow_brightness_family
+
 script:
   afterglow_launch:
     alias: Afterglow · Open on the selected TV
@@ -146,6 +168,53 @@ script:
             response_variable: confirmation
       - stop: Finished manual wake
         response_variable: confirmation
+
+  afterglow_brightness:
+    alias: Afterglow · Set art brightness
+    mode: queued
+    max: 5
+    fields:
+      room: *room
+      setting:
+        name: Setting
+        default: light
+        selector:
+          select:
+            options: [light, morning, day, evening, night, defaults, lamp, glow, texture]
+      level:
+        name: Light
+        description: Enter auto or a whole percentage from 10 to 100.
+        required: true
+        selector:
+          text: {multiline: false}
+    sequence:
+      - variables: *destination
+      - if: *invalid
+        then: *reject
+      - condition: template
+        value_template: "{{ level in ['auto','on','off'] or (setting | default('light') in ['glow','texture'] and level | string | regex_match('^[0-9]$')) or level | string | regex_match('^([1-9][0-9]|100)$') }}"
+      - variables:
+          setting_name: "{{ setting | default('light') }}"
+          target_light: "{{ level if level in ['auto','on','off'] else level | int }}"
+      - action: rest_command.afterglow
+        data:
+          room: "{{ destination }}"
+          command:
+            action: brightness
+            setting: "{{ setting_name }}"
+            level: "{{ target_light }}"
+        response_variable: reply
+      - condition: template
+        value_template: >-
+          {{ reply.status == 200 and
+             ((setting_name in ['defaults','light'] and reply.content.light == target_light)
+              or (setting_name == 'lamp' and reply.content.lamp == (target_light == 'on'))
+              or (setting_name in reply.content.levels and reply.content.levels[setting_name] == target_light)) }}
+      - action: homeassistant.update_entity
+        target:
+          entity_id: "{{ 'sensor.afterglow_brightness_' ~ destination }}"
+      - *confirmed
+      - *finish
 
   afterglow_collection:
     alias: Afterglow · Choose a collection

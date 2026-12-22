@@ -17,7 +17,7 @@ From this folder, run `python3 server.py` with Python 3.9 or newer. Open [Family
 - In the picker on the current collection, Left or Right toggles Fill screen and Framed. OK saves the choice on this display. Back cancels. Living defaults to Fill and family to Framed. Fill crops edges to 16∶9 without stretching. Framed preserves the entire composition.
 - OK on art shows details. OK again pauses or resumes rotation. Rotation defaults to 30 minutes. Try `python3 server.py --seconds 15` for a quick preview.
 - Add a folder per person, theme or season to `.local/art/`. Put JPEG, PNG or WebP files directly inside it and restart the bridge. Use a two-digit prefix and a space to set order. The folder name becomes the collection. Pacific coast is reserved. The chosen collection persists per room. Demo and LAN choices are separate. All rooms can see all collections.
-- The 45 JPEGs in `gallery/` and three built-in prints form ten collections. The prototype draws to a 1920 × 1080 canvas. The 4K files also work independently. See ART.md for dimensions and provenance.
+- The 81 JPEGs in `gallery/` and three built-in prints form sixteen collections. The prototype draws to a 1920 × 1080 canvas. The 4K files also work independently. See ART.md for dimensions and provenance.
 
 In a second terminal, try a message. OK stamps it as seen. Back puts it away without sending an acknowledgment. It also expires on its own.
 
@@ -71,7 +71,7 @@ Both sensors report recent client visibility. They do not measure physical TV po
 
 ### Dashboard
 
-Load [dashboard.yaml](home-assistant/dashboard.yaml) as a second package alongside afterglow.yaml. Set the living room media player entity in both that file and [dashboard.json](home-assistant/dashboard.json). In HA secrets.yaml set `afterglow_app_url` to `http://TV_IP:8001/api/v2/applications/HaArtTV001.Afterglow`, `afterglow_gallery_url` to `http://BRIDGE_IP:8787/tv/living` and `afterglow_living_auth` to the living room bearer value. Validate, restart and check that all three scripts loaded.
+Load [dashboard.yaml](home-assistant/dashboard.yaml) as a second package alongside afterglow.yaml. Set the living room media player entity in both that file and [dashboard.json](home-assistant/dashboard.json). In HA secrets.yaml set `afterglow_app_url` to `http://TV_IP:8001/api/v2/applications/HaArtTV001.Afterglow`, `afterglow_gallery_url` to `http://BRIDGE_IP:8787/tv/living` and `afterglow_living_auth` to the living room bearer value. Also define `afterglow_living_url` and `afterglow_family_url` as `http://BRIDGE_IP:8787/control/living` and `http://BRIDGE_IP:8787/control/family`. Validate and check that the room sensors and scripts loaded.
 
 With the canvas dependency installed, run `node tools/dashboard-art.cjs PATH_TO_WWW/afterglow`. Copy [afterglow-card.js](home-assistant/afterglow-card.js) beside the ten generated covers. Add `/local/afterglow/afterglow-card.js` as a JavaScript module resource. Only put public art there. Create a new HA dashboard with the views in dashboard.json. Reload the browser after adding the module.
 
@@ -85,6 +85,16 @@ Use the room buttons above the gallery to change destinations. Each room has an 
 ### Connecting the second display
 
 Install a signed family build with its own key. Test HDMI, suspend and launch independently. In dashboard.yaml replace `media_player.family_room_afterglow_tv` with the verified entity and add `rest_command.afterglow_open_family_app` using the same settings as `afterglow_open_app` with a separate family app URL secret. Only then set `family_tv` beside `tv` in the Lovelace card configuration. Neither TV should share the other TV's app URL. There is no family room power action.
+
+### Art brightness and picture light
+
+Use bridge 0.2.2 or newer and TV app 0.1.4 or newer. The bridge uses its local time zone (HA Supervisor supplies TZ on the Yellow). In the dashboard, drag **Art brightness** to hold a manual value from 10–100% for that room. **Auto** returns to the schedule. Open **Daily schedule** to edit each target. Defaults are 75% at 7 am, 90% at 10 am, 55% at 6 pm and 30% at 10 pm. Each transition takes 15 minutes, including the morning fade from the night setting. Restoring defaults returns to Auto. The clock does not wake or switch the TV.
+
+**Picture light** adds a warm overhead falloff. Its strength and **Paint texture** each range from 0–100%. The latter estimates glints on three Van Gogh oils using narrow, low-chroma ridges. Compare the sky in *Wheat Field with Cypresses* at 0% and 100%. The estimate can also accentuate fine grain. No changes are baked into the originals. Menus and postcards remain legible above both effects. New rooms start with the lamp off. Per-room choices persist in choices.json.
+
+Use `script.afterglow_brightness` with `room`, `setting` and `level`. Settings are `light` (manual percentage or auto), `morning`, `day`, `evening`, `night`, `defaults` (auto), `lamp` (quoted on/off), `glow` and `texture`. The brightness sensor reports the target, with `applied`, `lit` and `texture` from recent TV reports. Brightness percentages describe digital image intensity. They do not measure panel luminance.
+
+The CU7000 separately accepted a supervised physical backlight test over Samsung IP Remote. We used the [SamsungTV Smart protocol reference](https://github.com/TheFab21/ha-samsungtv-smart/blob/main/IP_Control_Protocol_Reference.md) to pair, read, adjust and restore the value. That control affects other content in the same picture mode and is deliberately outside the automatic schedule. The panel's input label remained HDMI even while the Afterglow app was visible. Never use that label alone to authorize an automatic launch.
 
 ### Living room wake and daylight resume
 

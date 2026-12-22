@@ -48,12 +48,36 @@ def library(personal):
     return groups, files
 
 
+EFFECTS = dict(glow=75, texture=55)
+DEFAULTS = dict(morning=75, day=90, evening=55, night=30)
+
+
+def daylight(clock, levels=DEFAULTS):
+    """Ease into each local-time target during the first 15 minutes."""
+    minute = clock.tm_hour * 60 + clock.tm_min + clock.tm_sec / 60
+    previous = levels["night"]
+    for start, key in zip((420, 600, 1080, 1320), DEFAULTS):
+        level = levels[key]
+        if minute < start:
+            break
+        if minute < start + 15:
+            return round(previous + (level - previous) * (minute - start) / 15, 1)
+        previous = level
+    return previous
+
+
 class Screen:
     def __init__(self):
         self.collection = BUILTIN
         self.index = 0
         self.paused = False
         self.interval = None
+        self.light = "auto"
+        self.applied = None
+        self.levels = {**DEFAULTS, **EFFECTS}
+        self.lamp = False
+        self.lit = None
+        self.texture = None
         self.changed = time.monotonic()
         self.note = None
         self.last_seen = None
@@ -83,6 +107,23 @@ class Screen:
             self.index = (self.index + (1 if action == 'next' else -1)) % len(groups[self.collection])
         elif action in ('pause', 'resume'):
             self.paused = action == 'pause'
+        elif action == 'brightness' and control:
+            level = data.get('level')
+            setting = data.get('setting', 'light')
+            if setting == 'lamp' and level in ('on', 'off'):
+                self.lamp = level == 'on'
+                return
+            if setting == 'defaults' and level == 'auto':
+                self.levels = {**self.levels, **DEFAULTS}
+                self.light = 'auto'
+                return
+            if setting in self.levels and type(level) is int and (0 if setting in EFFECTS else 10) <= level <= 100:
+                self.levels = {**self.levels, setting: level}
+                return
+            if setting != 'light' or (level != 'auto' and (type(level) is not int or not 10 <= level <= 100)):
+                raise ValueError('Use auto or 10–100 percent')
+            self.light = level
+            return
         elif action == 'interval' and control:
             if type(data.get('seconds')) is not int or not 5 <= data['seconds'] <= 86400:
                 raise ValueError('Use 5–86400 seconds')
@@ -119,6 +160,11 @@ class Screen:
                 self.report_sequences[client] = sequence
                 if len(self.report_sequences) > 8:
                     del self.report_sequences[next(iter(self.report_sequences))]
+            texture = data.get('texture')
+            self.texture = texture if type(texture) is int and 0 <= texture <= 100 else None
+            self.lit = data.get('lamp') if type(data.get('lamp')) is bool else None
+            level = data.get('brightness')
+            self.applied = level if type(level) in (int, float) and 10 <= level <= 100 else None
             self.last_seen = time.monotonic()
             showing = data.get('showing') if data.get('visible') is True else None
             pending = self.note['id'] if self.note else None
@@ -153,6 +199,13 @@ def load_rooms(path, groups):
     choices = json.loads(path.read_text()) if path.exists() else {}
     rooms = {name: Screen() for name in ROOMS}
     for name, screen in rooms.items():
+        level = choices.get('brightness', {}).get(name)
+        if type(level) is int and 10 <= level <= 100:
+            screen.light = level
+        screen.lamp = choices.get('lamps', {}).get(name) is True
+        for key, value in choices.get('levels', {}).get(name, {}).items():
+            if key in screen.levels and type(value) is int and (0 if key in EFFECTS else 10) <= value <= 100:
+                screen.levels[key] = value
         if choices.get(name) in groups:
             screen.collection = choices[name]
     return rooms
@@ -160,7 +213,11 @@ def load_rooms(path, groups):
 
 def save_rooms(path, rooms):
     target = path.with_suffix('.tmp')
-    target.write_text(json.dumps({name: s.collection for name, s in rooms.items()}))
+    saved = {name: s.collection for name, s in rooms.items()}
+    saved['brightness'] = {name: s.light for name, s in rooms.items()}
+    saved['levels'] = {name: s.levels for name, s in rooms.items()}
+    saved['lamps'] = {name: s.lamp for name, s in rooms.items()}
+    target.write_text(json.dumps(saved))
     target.replace(path)
 
 
@@ -231,16 +288,24 @@ class Handler(BaseHTTPRequestHandler):
             screen.update(groups, self.server.seconds)
             if data is not None:
                 try:
-                    previous = screen.collection, screen.index, screen.changed
+                    previous = screen.collection, screen.index, screen.changed, screen.light, screen.levels, screen.lamp
                     screen.command(data, groups, role=='control')
-                    if data.get('action') == 'select':
+                    if data.get('action') in ('select', 'brightness'):
                         save_rooms(self.server.choices, self.server.screens)
                 except OSError:
-                    screen.collection, screen.index, screen.changed = previous
-                    return self.reply({'error':'Collection could not be saved'}, 503)
+                    screen.collection, screen.index, screen.changed, screen.light, screen.levels, screen.lamp = previous
+                    return self.reply({'error':'Settings could not be saved'}, 503)
                 except (ValueError, TypeError):
                     return self.reply({'error':'Invalid command or collection'}, 400)
             result = screen.status() if role=='control' else screen.view(groups)
+            result['light'] = screen.light
+            result['lamp'] = screen.lamp
+            result['brightness'] = daylight(time.localtime(), screen.levels) if screen.light == 'auto' else screen.light
+            result['levels'] = screen.levels
+            if role == 'control':
+                result['texture'] = screen.texture if result['active'] else None
+                result['lit'] = screen.lit if result['active'] else None
+                result['applied'] = screen.applied if result['active'] else None
             result['interval'] = screen.interval if screen.interval is not None else self.server.seconds
             if role == 'tv' and result['item'] in files:
                 result['label'] = re.sub(r'^\d+ +', '', files[result['item']].stem)

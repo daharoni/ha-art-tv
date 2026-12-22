@@ -1,0 +1,362 @@
+[
+  {
+    "group": "Color in concert",
+    "filename": "01 Wassily Kandinsky — Composition VIII.jpg",
+    "artist": "Wassily Kandinsky",
+    "title": "Composition VIII",
+    "date": "1923",
+    "source": "https://commons.wikimedia.org/wiki/File%3AKandinsky_-_Composition_8%2C_July_1923.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/80/Kandinsky_-_Composition_8%2C_July_1923.jpg",
+    "rights": "CC0"
+  },
+  {
+    "group": "Color in concert",
+    "filename": "02 Wassily Kandinsky — Painting with Troika.jpg",
+    "artist": "Vasily Kandinsky",
+    "title": "Painting with Troika",
+    "date": "January 18, 1911",
+    "source": "https://www.artic.edu/artworks/8983",
+    "image": "https://www.artic.edu/iiif/2/a45e5f55-d02b-ce98-8bab-3af549684f58/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "Color in concert",
+    "filename": "03 Wassily Kandinsky — Composition VI.jpg",
+    "artist": "Wassily Kandinsky",
+    "title": "Composition VI",
+    "date": "1913",
+    "source": "https://commons.wikimedia.org/wiki/File%3AKandinsky_-_Composition_VI%2C_1913%2C_%D0%93%D0%AD-9662.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/c/c3/Kandinsky_-_Composition_VI%2C_1913%2C_%D0%93%D0%AD-9662.jpg",
+    "rights": "Public domain"
+  },
+  {
+    "group": "Color in concert",
+    "filename": "04 Wassily Kandinsky — Houses at Murnau.jpg",
+    "artist": "Vasily Kandinsky",
+    "title": "Houses at Murnau",
+    "date": "1909",
+    "source": "https://www.artic.edu/artworks/129849",
+    "image": "https://www.artic.edu/iiif/2/3f732b69-0ae7-7d1e-ad53-e20b0cc2de72/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "Color in concert",
+    "filename": "05 Wassily Kandinsky — Composition VII.jpg",
+    "artist": "Wassily Kandinsky",
+    "title": "Composition VII",
+    "date": "1913",
+    "source": "https://commons.wikimedia.org/wiki/File%3AComposition_VII_-_Wassily_Kandinsky%2C_GAC.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/0/01/Composition_VII_-_Wassily_Kandinsky%2C_GAC.jpg",
+    "rights": "Public domain"
+  },
+  {
+    "group": "Color in concert",
+    "filename": "06 Franz Marc — Large Blue Horses.jpg",
+    "artist": "Franz Marc",
+    "title": "Large Blue Horses",
+    "date": "1911",
+    "source": "https://commons.wikimedia.org/wiki/File%3AFranz_Marc_-_Die_gro%C3%9Fen_blauen_Pferde_1911.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/a/aa/Franz_Marc_-_Die_gro%C3%9Fen_blauen_Pferde_1911.jpg",
+    "rights": "Public domain"
+  },
+  {
+    "group": "Paris to the coast",
+    "filename": "01 Berthe Morisot — The Harbor at Lorient.jpg",
+    "artist": "Berthe Morisot",
+    "title": "The Harbor at Lorient",
+    "date": "1869",
+    "source": "https://www.nga.gov/artworks/52192-harbor-lorient",
+    "image": "https://api.nga.gov/iiif/bf6c7c73-82e8-4ef7-8ac8-71920c8eb2b9/full/3000,/0/default.jpg",
+    "rights": "National Gallery of Art, Washington · Open Access"
+  },
+  {
+    "group": "Paris to the coast",
+    "filename": "02 Camille Pissarro — The Place du Havre, Paris.jpg",
+    "artist": "Camille Pissarro",
+    "title": "The Place du Havre, Paris",
+    "date": "1893",
+    "source": "https://www.artic.edu/artworks/81551",
+    "image": "https://www.artic.edu/iiif/2/0ff20364-c795-c2ca-c1e8-e5a848f09554/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "Paris to the coast",
+    "filename": "03 Alfred Sisley — Boulevard Héloïse, Argenteuil.jpg",
+    "artist": "Alfred Sisley",
+    "title": "Boulevard Héloïse, Argenteuil",
+    "date": "1872",
+    "source": "https://www.nga.gov/artworks/52226-boulevard-heloise-argenteuil",
+    "image": "https://api.nga.gov/iiif/0408957a-17a2-49d8-96dd-f3ee2acb77b3/full/3000,/0/default.jpg",
+    "rights": "National Gallery of Art, Washington · Open Access"
+  },
+  {
+    "group": "Paris to the coast",
+    "filename": "04 Childe Hassam — The Little Pond, Appledore.jpg",
+    "artist": "Childe Hassam",
+    "title": "The Little Pond, Appledore",
+    "date": "1890",
+    "source": "https://www.artic.edu/artworks/105462",
+    "image": "https://www.artic.edu/iiif/2/b4ee4891-5d7b-11ad-93df-2b64e34de991/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "Paris to the coast",
+    "filename": "05 Claude Monet — Cliffs at Pourville.jpg",
+    "artist": "Claude Monet",
+    "title": "Cliffs at Pourville",
+    "date": "1882",
+    "source": "https://www.nga.gov/artworks/66425-cliffs-pourville",
+    "image": "https://api.nga.gov/iiif/31a2c319-1d47-4119-82c1-dbe8f9ed2e58/full/3000,/0/default.jpg",
+    "rights": "National Gallery of Art, Washington · Open Access"
+  },
+  {
+    "group": "Paris to the coast",
+    "filename": "06 Pierre-Auguste Renoir — Seascape.jpg",
+    "artist": "Pierre-Auguste Renoir",
+    "title": "Seascape",
+    "date": "1879",
+    "source": "https://www.artic.edu/artworks/81557",
+    "image": "https://www.artic.edu/iiif/2/caf4fa39-e2e8-344a-542c-2d9a03ec9d4b/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "The great outdoors",
+    "filename": "01 Jasper Francis Cropsey — Autumn - On the Hudson River.jpg",
+    "artist": "Jasper Francis Cropsey",
+    "title": "Autumn - On the Hudson River",
+    "date": "1860",
+    "source": "https://www.nga.gov/artworks/46474-autumn-hudson-river",
+    "image": "https://api.nga.gov/iiif/0253c293-4cc1-4131-89a9-f2c997aebba0/full/3000,/0/default.jpg",
+    "rights": "National Gallery of Art, Washington · Open Access"
+  },
+  {
+    "group": "The great outdoors",
+    "filename": "02 Albert Bierstadt — Mount Corcoran.jpg",
+    "artist": "Albert Bierstadt",
+    "title": "Mount Corcoran",
+    "date": "c. 1876-1877",
+    "source": "https://www.nga.gov/artworks/166428-mount-corcoran",
+    "image": "https://api.nga.gov/iiif/b5657933-52bc-4bfa-9bb9-12ea235e7198/full/3000,/0/default.jpg",
+    "rights": "National Gallery of Art, Washington · Open Access"
+  },
+  {
+    "group": "The great outdoors",
+    "filename": "03 Frederic Edwin Church — El Rio de Luz.jpg",
+    "artist": "Frederic Edwin Church",
+    "title": "El Rio de Luz (The River of Light)",
+    "date": "1877",
+    "source": "https://www.nga.gov/artworks/50299-el-rio-de-luz-river-light",
+    "image": "https://api.nga.gov/iiif/9d96691b-10b2-44c9-8670-a642e0cd9ce2/full/3000,/0/default.jpg",
+    "rights": "National Gallery of Art, Washington · Open Access"
+  },
+  {
+    "group": "The great outdoors",
+    "filename": "04 Albert Bierstadt — Lake Lucerne.jpg",
+    "artist": "Albert Bierstadt",
+    "title": "Lake Lucerne",
+    "date": "1858",
+    "source": "https://www.nga.gov/artworks/71503-lake-lucerne",
+    "image": "https://api.nga.gov/iiif/5f1692b3-d8ed-4a65-a4f5-281387550c8d/full/3000,/0/default.jpg",
+    "rights": "National Gallery of Art, Washington · Open Access"
+  },
+  {
+    "group": "The great outdoors",
+    "filename": "05 Frederic Edwin Church — Niagara.jpg",
+    "artist": "Frederic Edwin Church",
+    "title": "Niagara",
+    "date": "1857",
+    "source": "https://www.nga.gov/artworks/166436-niagara",
+    "image": "https://api.nga.gov/iiif/4d6a4fa1-db74-4586-a753-9951bc5945a3/full/3000,/0/default.jpg",
+    "rights": "National Gallery of Art, Washington · Open Access"
+  },
+  {
+    "group": "The great outdoors",
+    "filename": "06 Frederic Edwin Church — Newport Mountain, Mount Desert.jpg",
+    "artist": "Frederic Edwin Church",
+    "title": "Newport Mountain, Mount Desert",
+    "date": "1851",
+    "source": "https://www.nga.gov/artworks/126131-newport-mountain-mount-desert",
+    "image": "https://api.nga.gov/iiif/6a166f0d-3095-4470-8d99-2cf160c9413b/full/3000,/0/default.jpg",
+    "rights": "National Gallery of Art, Washington · Open Access"
+  },
+  {
+    "group": "The Grand Tour",
+    "filename": "01 J. M. W. Turner — The Dogana and Santa Maria della Salute, Venice.jpg",
+    "artist": "Joseph Mallord William Turner",
+    "title": "The Dogana and Santa Maria della Salute, Venice",
+    "date": "1843",
+    "source": "https://www.nga.gov/artworks/46089-dogana-and-santa-maria-della-salute-venice",
+    "image": "https://api.nga.gov/iiif/132e789c-27da-4f54-a68d-3e2b691a9448/full/3000,/0/default.jpg",
+    "rights": "National Gallery of Art, Washington · Open Access"
+  },
+  {
+    "group": "The Grand Tour",
+    "filename": "02 Canaletto — The Porta Portello, Padua.jpg",
+    "artist": "Canaletto",
+    "title": "The Porta Portello, Padua",
+    "date": "c. 1741/1742",
+    "source": "https://www.nga.gov/artworks/46152-porta-portello-padua",
+    "image": "https://api.nga.gov/iiif/dc5b44e5-2145-4e4c-b700-28194dff91d7/full/3000,/0/default.jpg",
+    "rights": "National Gallery of Art, Washington · Open Access"
+  },
+  {
+    "group": "The Grand Tour",
+    "filename": "03 Joseph Wright of Derby — The Gulf of Salerno.jpg",
+    "artist": "Joseph Wright of Derby",
+    "title": "The Gulf of Salerno",
+    "date": "1783–85",
+    "source": "https://www.artic.edu/artworks/180711",
+    "image": "https://www.artic.edu/iiif/2/67b46720-1589-0d13-3597-f03c7b618094/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "The Grand Tour",
+    "filename": "04 Jean Baptiste Camille Corot — Monte Pincio, Rome.jpg",
+    "artist": "Jean Baptiste Camille Corot",
+    "title": "Monte Pincio, Rome",
+    "date": "1840–50",
+    "source": "https://www.artic.edu/artworks/45267",
+    "image": "https://www.artic.edu/iiif/2/0aff6ae5-99ae-d92c-1239-0bc9bb0ad9ae/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "The Grand Tour",
+    "filename": "05 J. M. W. Turner — Approach to Venice.jpg",
+    "artist": "Joseph Mallord William Turner",
+    "title": "Approach to Venice",
+    "date": "1844",
+    "source": "https://www.nga.gov/artworks/117-approach-venice",
+    "image": "https://api.nga.gov/iiif/4f117b4f-4efe-4b2e-88e7-a01975003d95/full/3000,/0/default.jpg",
+    "rights": "National Gallery of Art, Washington · Open Access"
+  },
+  {
+    "group": "The Grand Tour",
+    "filename": "06 J. M. W. Turner — View of Lucerne.jpg",
+    "artist": "Joseph Mallord William Turner",
+    "title": "View of Lucerne",
+    "date": "1840/41",
+    "source": "https://www.artic.edu/artworks/11442",
+    "image": "https://www.artic.edu/iiif/2/a8e48137-9223-54d4-358c-c0c932e4829b/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "Sunday by the river",
+    "filename": "01 Paul Signac — Les Andelys, Côte d'Aval.jpg",
+    "artist": "Paul Signac",
+    "title": "Les Andelys, Côte d'Aval",
+    "date": "1886",
+    "source": "https://www.artic.edu/artworks/122130",
+    "image": "https://www.artic.edu/iiif/2/43fcfad0-8256-4923-9f9c-03ca90417907/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "Sunday by the river",
+    "filename": "02 Alfred Sisley — The Seine at Port-Marly, Piles of Sand.jpg",
+    "artist": "Alfred Sisley",
+    "title": "The Seine at Port-Marly, Piles of Sand",
+    "date": "1875",
+    "source": "https://www.artic.edu/artworks/16633",
+    "image": "https://www.artic.edu/iiif/2/c4425cb6-d8b5-6390-603d-7f802406d05d/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "Sunday by the river",
+    "filename": "03 Georges Seurat — A Sunday on La Grande Jatte — 1884.jpg",
+    "artist": "Georges Seurat",
+    "title": "A Sunday on La Grande Jatte — 1884",
+    "date": "1884–86, border added 1888–89",
+    "source": "https://www.artic.edu/artworks/27992",
+    "image": "https://www.artic.edu/iiif/2/2d484387-2509-5e8e-2c43-22f9981972eb/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "Sunday by the river",
+    "filename": "04 Alfred Sisley — Watering Place at Marly.jpg",
+    "artist": "Alfred Sisley",
+    "title": "Watering Place at Marly",
+    "date": "1875",
+    "source": "https://www.artic.edu/artworks/37741",
+    "image": "https://www.artic.edu/iiif/2/ed7aa098-e5c9-04dd-b09c-3416d1c56854/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "Sunday by the river",
+    "filename": "05 Georges Seurat — Final Study for ‘Bathers at Asnières’.jpg",
+    "artist": "Georges Seurat",
+    "title": "Final Study for \"Bathers at Asnières\"",
+    "date": "1883",
+    "source": "https://www.artic.edu/artworks/20199",
+    "image": "https://www.artic.edu/iiif/2/1db67905-d421-95bf-1e91-4b60dd776886/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "Sunday by the river",
+    "filename": "06 Vincent van Gogh — Fishing in Spring, the Pont de Clichy.jpg",
+    "artist": "Vincent van Gogh",
+    "title": "Fishing in Spring, the Pont de Clichy (Asnières)",
+    "date": "1887",
+    "source": "https://www.artic.edu/artworks/109314",
+    "image": "https://www.artic.edu/iiif/2/5512cee9-6d00-d01b-b0be-ac7843cc8f76/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "Color and form",
+    "filename": "01 Marsden Hartley — The Last of New England—The Beginning of New Mexico.jpg",
+    "artist": "Marsden Hartley",
+    "title": "The Last of New England—The Beginning of New Mexico",
+    "date": "1918–19",
+    "source": "https://www.artic.edu/artworks/65925",
+    "image": "https://www.artic.edu/iiif/2/75fc3e47-9b94-5838-25ea-6c24620765d0/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "Color and form",
+    "filename": "02 Arthur Wesley Dow — Boats at Rest.jpg",
+    "artist": "Arthur Wesley Dow",
+    "title": "Boats at Rest",
+    "date": "c. 1895",
+    "source": "https://www.artic.edu/artworks/121377",
+    "image": "https://www.artic.edu/iiif/2/56a4af78-1d23-3e2a-6119-8aa47e0cf285/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "Color and form",
+    "filename": "03 Paul Gauguin — Te raau rahi.jpg",
+    "artist": "Paul Gauguin",
+    "title": "Te raau rahi (The Big Tree)",
+    "date": "1891",
+    "source": "https://www.artic.edu/artworks/111062",
+    "image": "https://www.artic.edu/iiif/2/916405d1-1407-d90e-1be8-f8c77f26f546/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "Color and form",
+    "filename": "04 Marsden Hartley — Still Life No. 3.jpg",
+    "artist": "Marsden Hartley",
+    "title": "Still Life No. 3",
+    "date": "1923",
+    "source": "https://www.artic.edu/artworks/65940",
+    "image": "https://www.artic.edu/iiif/2/77b96ea2-dbe8-49a1-6a50-507c477fa456/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "Color and form",
+    "filename": "05 Paul Cézanne — The Bay of Marseille, Seen from L'Estaque.jpg",
+    "artist": "Paul Cezanne",
+    "title": "The Bay of Marseille, Seen from L'Estaque",
+    "date": "c. 1885",
+    "source": "https://www.artic.edu/artworks/16487",
+    "image": "https://www.artic.edu/iiif/2/d4ca6321-8656-3d3f-a362-2ee297b2b813/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  },
+  {
+    "group": "Color and form",
+    "filename": "06 Odilon Redon — Flower Clouds.jpg",
+    "artist": "Odilon Redon",
+    "title": "Flower Clouds",
+    "date": "c. 1903",
+    "source": "https://www.artic.edu/artworks/76395",
+    "image": "https://www.artic.edu/iiif/2/fb2077d9-82cc-ca7e-f450-5471d7f78c9a/full/3000,/0/default.jpg",
+    "rights": "Art Institute of Chicago · Public domain"
+  }
+]

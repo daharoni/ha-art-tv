@@ -2,7 +2,15 @@
 const covers = new Map([['Pacific coast','coast'],['Modern masters','modern'],
   ['Monet • Haystacks','wheat'],['Soft signals','sun'],['Van Gogh','crows'],
   ['Fuji in blue','fuji'],['Snow and mist','mist'],['Salt air','sail'],
-  ['Monet • Water and light','pond'],['Night garden','garden']]);
+  ['Monet • Water and light','pond'],['Night garden','garden'],
+  ['Color in concert', 'concert'],
+  ['Paris to the coast', 'harbor'],
+  ['The great outdoors', 'autumn'],
+  ['The Grand Tour', 'venice'],
+  ['Sunday by the river', 'sunday'],
+  ['Color and form', 'hills']]);
+const periods=[['morning','7 am'],['day','10 am'],['evening','6 pm'],['night','10 pm']];
+const effects=[['glow','Picture light'],['texture','Paint texture']];
 const image = name => '/local/afterglow/'+(covers.get(name)||'coast')+'.jpg';
 
 class AfterglowCard extends HTMLElement {
@@ -13,6 +21,8 @@ class AfterglowCard extends HTMLElement {
     };
     this.room ||= 'living';
     this.drafts ||= {};
+    this.lightCache ||= {};
+    this.lightTicket ||= 0;
     if (this.shadowRoot) return;
     const root = this.attachShadow({mode:'open'});
     this.el = selector => root.querySelector(selector);
@@ -32,7 +42,7 @@ class AfterglowCard extends HTMLElement {
       button:disabled{cursor:default;opacity:.65}button:not(:disabled):hover{filter:brightness(1.1)}
       :focus-visible{outline:3px solid #e9834f;outline-offset:3px}
       article{padding:clamp(18px,3vw,34px)}
-      #list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:18px}
+      #list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px}
       #list button{display:flex;flex-direction:column;align-items:stretch;text-align:left;font:17px/1.2 Georgia,serif;
         overflow:hidden;padding:0;border-radius:10px;position:relative;overflow-wrap:anywhere}
       #list img{width:100%;aspect-ratio:16/9;object-fit:cover}
@@ -57,8 +67,26 @@ class AfterglowCard extends HTMLElement {
       #playback{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
       #playback button,#playback select{padding:10px 15px;min-height:42px}
       #playback select{background:#17373b;color:var(--paper);border:1px solid #ffffff80}
-      #morning{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0 0;margin-top:26px;border-top:1px solid #ffffff26}
-      #morning span{font-size:14px;display:block;color:#d0dcd7}
+      #light{margin:0 0 24px;padding-bottom:18px;border-bottom:1px solid #ffffff26}
+      #light label{font:22px Georgia,serif}
+      #light output{font:16px system-ui;color:#f6c58f;margin-left:8px}
+      #light input{width:100%;min-width:0;accent-color:#f4ab62;margin:0;height:38px}
+      #light div{display:flex;gap:18px;align-items:center;margin-top:6px}
+      #light span{display:block;color:#d0dcd7;font-size:13px}
+      #light summary{cursor:pointer;padding:12px 0;color:#f6c58f}
+      #light #effects{display:block;margin-top:14px}
+      #light #effects label{font:15px system-ui;min-width:98px}
+      #light #effects output{min-width:44px;text-align:right;margin:0}
+      #light details label{font:15px system-ui;min-width:54px}
+      #light details output{min-width:44px;text-align:right;margin:0}
+      #light details button,#lamp{font-size:14px;padding:9px 16px}
+      #light details{margin-right:auto}
+      #light #lighting{align-items:baseline;flex-wrap:wrap;gap:6px}
+      #lamp[aria-pressed=true]{background:#f4ab62}
+      #light #lighting:has(details[open]) details{width:100%}
+      #auto{padding:9px 18px}#auto[aria-pressed=true]{background:#f4ab62}
+      #wakeOptions{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0 0;margin-top:26px;border-top:1px solid #ffffff26}
+      #wakeOptions span{font-size:14px;display:block;color:#d0dcd7}
       #resume[aria-pressed=true]{background:#f4ab62}
       #clear{padding:8px 15px;margin-top:10px;background:#eadcc5}
       #title{font:18px Georgia,serif;overflow-wrap:anywhere;margin:0 0 14px;text-shadow:0 1px 5px #000}
@@ -86,7 +114,24 @@ class AfterglowCard extends HTMLElement {
             </select>
           </div></header>
         <div id="feedback" role="alert"></div>
-        <article><h2>Collections</h2><div id="list"></div>
+        <article>
+          <div id="light" hidden>
+            <label for="level">Art brightness</label><output for="level"></output>
+            <div><input id="level" type="range" min="10" max="100" step="1">
+              <button id="auto" aria-label="Automatic brightness">Auto</button></div>
+            <span></span>
+            <div id="lighting"><details><summary>Daily schedule</summary>
+              ${periods.map(([key,time])=>`<div><label for="${key}">${time}</label>
+                <input type="range" min="10" max="100" id="${key}"><output for="${key}"></output></div>`).join('')}
+              <button id="defaults">Restore defaults</button>
+            </details><button id="lamp" aria-pressed="false">Picture light</button></div>
+            <div id="effects" hidden>
+              ${effects.map(([key,label])=>`<div><label for="${key}">${label}</label>
+                <input type="range" min="0" max="100" id="${key}"><output for="${key}"></output></div>`).join('')}
+              <span>Paint texture catches the light on selected Van Gogh oils.</span>
+            </div>
+          </div>
+          <h2>Collections</h2><div id="list"></div>
           <form><div class="top"><div><small>House post</small><h2 id="to"></h2></div><img id="stamp" alt=""></div>
             <textarea aria-label="Postcard message" rows="2" placeholder="Pancakes are ready…" maxlength="120"></textarea>
             <footer><span id="counter">0 / 120</span>
@@ -94,7 +139,7 @@ class AfterglowCard extends HTMLElement {
               <button id="send">Send postcard</button></footer>
             <div id="receipt" role="status"></div><button id="clear" type="button">Take down postcard</button>
           </form>
-          <div id="morning" hidden>
+          <div id="wakeOptions" hidden>
             <div>Daylight resume<span>Once a day, 9 am–8 pm, when someone’s home. After an hour off from art, wake the TV and let it resume.</span></div>
             <button id="resume" aria-label="Daylight resume"></button>
           </div>
@@ -116,6 +161,34 @@ class AfterglowCard extends HTMLElement {
       q('#'+operation).onclick=()=>this.run('playback',{operation});
     q('#pause').onclick=()=>this.run('playback',{operation:this.paused?'resume':'pause'});
     q('#interval').onchange=()=>this.run('playback',{operation:'interval',seconds:Number(q('#interval').value)});
+    for(const [key] of [...periods,...effects]){
+      const range=q('#'+key);
+      range.oninput=()=>{
+        this.adjusting=key;
+        range.nextElementSibling.textContent=range.value+'%';
+      };
+      range.onchange=()=>{
+        this.adjusting=null;
+        this.run('brightness',{setting:key,level:Number(range.value)});
+      };
+      range.onpointercancel=range.onblur=()=>{this.adjusting=null;this.render();};
+    }
+    q('#defaults').onclick=()=>{
+      if(window.confirm('Restore 75%, 90%, 55% and 30% and turn Auto on for this room?'))
+        this.run('brightness',{setting:'defaults',level:'auto'});
+    };
+    q('#lamp').onclick=()=>this.run('brightness',{setting:'lamp',level:this.lamp?'off':'on'});
+    const slider=q('#level');
+    slider.oninput=()=>{
+      this.dragging=true;
+      q('output').textContent=slider.value+'%';
+    };
+    slider.onchange=()=>{
+      this.dragging=false;
+      this.run('brightness',{level:Number(slider.value)});
+    };
+    slider.onblur=slider.onpointercancel=()=>{this.dragging=false;this.render();};
+    q('#auto').onclick=()=>this.run('brightness',{level:'auto'});
     q('#resume').onclick=async()=>{
       if(this.room!=='living') return;
       const enable=this.ha.states['input_boolean.afterglow_auto_resume']?.state==='off';
@@ -142,6 +215,36 @@ class AfterglowCard extends HTMLElement {
     };
   }
   set hass(hass) {this.ha=hass;this.render();}
+  connectedCallback(){
+    this.lightTimer=setInterval(()=>this.refreshLight(),10000);
+    if(this.ha) this.refreshLight();
+  }
+  disconnectedCallback(){clearInterval(this.lightTimer);}
+  // HA can retain a previous REST sensor's attribute list until a Core restart.
+  // Read through HA itself while that sensor lacks the new fields.
+  async refreshLight(force=false){
+    const room=this.room;
+    if(!this.ha||!room||document.hidden||!this.isConnected) return;
+    const sensor=this.ha.states['sensor.afterglow_brightness_'+room];
+    if(!sensor||sensor.attributes.levels) return;
+    if(!force&&this.reading===room) return;
+    const ticket=++this.lightTicket;
+    this.reading=room;
+    try {
+      const {response}=await this.ha.callWS({type:'call_service',domain:'rest_command',
+        service:'afterglow_status',service_data:{room},return_response:true});
+      if(ticket!==this.lightTicket) return;
+      if(response?.status===200&&response.content?.levels){
+        this.lightCache[room]=response.content;
+      } else delete this.lightCache[room];
+    } catch {if(ticket===this.lightTicket) delete this.lightCache[room];}
+    finally {
+      if(ticket===this.lightTicket){
+        this.reading=null;
+        if(this.room===room&&this.isConnected) this.render();
+      }
+    }
+  }
   async run(action,data) {
     if(this.busy) return;
     const q=this.el;
@@ -157,6 +260,7 @@ class AfterglowCard extends HTMLElement {
       });
       if(!response?.accepted || response.room!==this.room) throw Error('Unconfirmed action');
       if(action==='postcard') q('textarea').value='';
+      if(action==='brightness') await this.refreshLight(true);
     } catch(error) {
       q('#feedback').textContent=action==='wake'
         ? 'Could not confirm art. Check the TV before launching again.'
@@ -181,8 +285,41 @@ class AfterglowCard extends HTMLElement {
     const live=states['sensor.afterglow_'+this.room], gallery=states['sensor.afterglow_gallery'];
     const a=live?.attributes||{}, g=gallery?.attributes||{}, tv=states[room.tv]?.state;
     const ready=['visible','idle'].includes(live?.state), visible=!!room.tv&&live?.state==='visible';
+    const lighting=states['sensor.afterglow_brightness_'+this.room];
+    const level=Number(lighting?.state), auto=lighting?.attributes.light==='auto';
+    q('#light').hidden=!lighting;
+    const valid=ready&&level>=10&&level<=100;
+    q('#auto').disabled=!!this.busy||!valid||auto;
+    q('#auto').setAttribute('aria-pressed',String(auto));
+    q('#level').disabled=!!this.busy||!valid;
+    if(!this.dragging&&this.busy!=='brightness'){
+      q('#level').value=String(Math.round(level));
+      q('output').textContent=valid?Math.round(level)+'%':'Unavailable';
+    }
+    if(this.lightRoom!==this.room && lighting){
+      this.lightRoom=this.room;
+      this.refreshLight();
+    }
+    const fields=lighting?.attributes.levels?lighting.attributes:this.lightCache[this.room];
+    const levels=fields?.levels;
+    this.lamp=fields?.lamp===true;
+    q('#lighting').hidden=!levels;
+    q('#effects').hidden=levels?.texture==null;
+    q('#effects span').textContent=!this.lamp?'Turn on Picture light to adjust the lamp and texture.':fields?.texture>0?'Catching light on this painting.':'Paint texture is available on selected Van Gogh oils.';
+    q('#lamp').setAttribute('aria-pressed',String(this.lamp));
+    q('#lamp').textContent='Picture light · '+(this.lamp?'On':'Off');
+    q('#defaults').disabled=q('#lamp').disabled=!!this.busy||!valid;
+    if(levels) for(const [key] of [...periods,...effects]){
+      const range=q('#'+key);
+      range.disabled=!!this.busy||!valid||(!this.lamp&&['texture','glow'].includes(key));
+      if(this.adjusting!==key&&this.busy!=='brightness'){
+        range.value=String(levels[key]);
+        range.nextElementSibling.textContent=levels[key]+'%';
+      }
+    }
+    q('#light span').textContent=auto?'Auto · Fades over 15 minutes at each change.':'Manual · Choose Auto to follow the daily schedule.';
     const resume=states['input_boolean.afterglow_auto_resume']?.state;
-    q('#morning').hidden=this.room!=='living'||!['on','off'].includes(resume);
+    q('#wakeOptions').hidden=this.room!=='living'||!['on','off'].includes(resume);
     q('#resume').textContent=resume==='on'?'On':'Off';
     q('#resume').setAttribute('aria-pressed',String(resume==='on'));
     const canLaunch=['on','playing','paused','idle'].includes(tv);

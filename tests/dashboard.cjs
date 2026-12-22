@@ -86,6 +86,38 @@ const {chromium}=require('playwright-core'),fs=require('node:fs'),assert=require
  assert.equal(await card.getByRole('textbox').inputValue(),'');
  await button('Next artwork').click();
  assert.equal(await card.evaluate(()=>calls.at(-1)[2].room),'family');
+ await button('Living room').click();
+ await card.evaluate(()=>{
+   fake.states['sensor.afterglow_brightness_living']={state:'55',attributes:{light:'auto',levels:{morning:75,day:90,evening:55,night:30}}};
+   document.querySelector('afterglow-card').hass=fake;
+ });
+ const slider=card.getByRole('slider',{name:'Art brightness'});
+ assert.equal(await slider.inputValue(),'55');
+ assert(await button('Automatic brightness').isDisabled());
+ await slider.fill('70');
+ assert.deepEqual(await card.evaluate(()=>calls.at(-1)),['script','afterglow_brightness',{room:'living',level:70}]);
+ await card.evaluate(()=>{
+   fake.states['sensor.afterglow_brightness_living']={state:'70',attributes:{light:70,levels:{morning:75,day:90,evening:55,night:30},lamp:false}};
+   document.querySelector('afterglow-card').hass=fake;
+ });
+ await button('Automatic brightness').click();
+ assert.deepEqual(await card.evaluate(()=>calls.at(-1)),['script','afterglow_brightness',{room:'living',level:'auto'}]);
+ assert(await card.evaluate(()=>document.documentElement.scrollWidth<=360));
+ await button('Picture light').click();
+ assert.deepEqual(await card.evaluate(()=>calls.at(-1)),['script','afterglow_brightness',{room:'living',setting:'lamp',level:'on'}]);
+ await card.getByText('Daily schedule',{exact:true}).click();
+ await card.getByRole('slider',{name:'6 pm'}).fill('40');
+ assert.deepEqual(await card.evaluate(()=>calls.at(-1)),['script','afterglow_brightness',{room:'living',setting:'evening',level:40}]);
+ assert(await card.evaluate(()=>document.documentElement.scrollWidth<=360));
+ await card.evaluate(()=>{
+   const c=document.querySelector('afterglow-card');
+   delete fake.states['sensor.afterglow_brightness_living'].attributes.levels;
+   fake.callWS=async()=>({response:{status:200,content:{lamp:true,texture:55,levels:{morning:75,day:90,evening:55,night:30,glow:75,texture:55}}}});
+   return c.refreshLight(true);
+ });
+ assert.equal(await card.getByRole('slider',{name:'Paint texture'}).inputValue(),'55');
+ assert(await card.getByRole('slider',{name:'Picture light'}).isEnabled());
+ assert(await card.evaluate(()=>document.documentElement.scrollWidth<=360));
  console.log('Mock HA launch, confirmation, collection, postcard and mobile width OK');
  } finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

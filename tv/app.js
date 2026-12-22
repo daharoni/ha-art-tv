@@ -79,6 +79,67 @@ function pictureWindow(image, label, full) {
   return [(width-w)/2,(height-h)/2,w,h];
 }
 
+// A photograph contains pigment as well as relief. Look for narrow peaks with
+// similar neighbours on BOTH sides. Reject broad edges and large hue changes.
+function ridge(data, i, offset) {
+  const a=i-offset, b=i+offset;
+  const r=data[i]*2-data[a]-data[b];
+  const g=data[i+1]*2-data[a+1]-data[b+1];
+  const blue=data[i+2]*2-data[a+2]-data[b+2];
+  const peak=(r+2*g+blue)/8;
+  if (peak<5 || peak>70) return 0;
+  const edge=Math.max(Math.abs(data[a]-data[b]),Math.abs(data[a+1]-data[b+1]),Math.abs(data[a+2]-data[b+2]));
+  const hue=Math.max(r,g,blue)-Math.min(r,g,blue);
+  return Math.max(0,Math.min(1,(peak-5)/23,(70-peak)/24,1-edge/48,1-hue/56));
+}
+
+let reliefKey=null, reliefTimer, texture=0;
+const impasto=new Set([...windows.keys()].filter(title=>title.startsWith('Vincent van Gogh —') && !title.endsWith('The Bedroom')));
+function clearRelief() {
+  clearTimeout(reliefTimer);
+  reliefKey=null;
+  $('#relief').hidden=true;
+}
+function illuminate() {
+  if (!lamp || !texture || !painted || document.hidden || current.item!==painted || !impasto.has(current.label)) {
+    clearRelief();
+    return;
+  }
+  if (reliefKey===painted) return;
+  clearRelief();
+  reliefKey=painted;
+  const layer=$('#relief'), w=canvas.width, h=canvas.height;
+  const row=w*4;
+  let y=3;
+  // Work only on a new hanging, in small strips to keep remote input responsive.
+  function strip() {
+    if (document.hidden || reliefKey!==painted || !lamp) return;
+    try {
+      const count=Math.min(48,h-3-y), ctx=layer.getContext('2d');
+      const pixels=canvas.getContext('2d').getImageData(0,y-3,w,count+6).data;
+      const out=ctx.createImageData(w,count), d=out.data;
+      for (let j=0;j<count;j++) {
+        const height=1-.60*(y+j)/h;
+        for(let x=3;x<w-3;x++) {
+          const i=(j+3)*row+x*4, k=i-3*row;
+          const direction=x<w/2 ? row-4 : row+4;
+          const strength=Math.max(ridge(pixels,i,row*2),.8*ridge(pixels,i,direction*2));
+          if (!strength) continue;
+          const shine=strength*height*(1-.55*Math.pow(2*x/w-1,2));
+          // A warm glint on the upper lip, a much softer shadow just below.
+          d[k]=255; d[k+1]=239; d[k+2]=203; d[k+3]=102*shine;
+          if(j+1<count) d[k+row+3]=42*shine;
+        }
+      }
+      ctx.putImageData(out,0,y);
+      y+=count;
+      if(y<h-3) reliefTimer=setTimeout(strip,8);
+      else layer.hidden=false;
+    } catch (_) { layer.hidden=true; } // Low-memory TVs keep the broad lamp.
+  }
+  reliefTimer=setTimeout(strip,0);
+}
+
 const renderers = {
   print: async key => paint(Number(key.slice(6))),
   photo: async (key, born) => {
@@ -112,7 +173,7 @@ async function artwork(key) {
   try {
     await renderers[key.startsWith('print:') ? 'print' : 'photo'](key, born);
     if (born !== epoch || document.hidden) return;
-    if (current && current.item === key) painted = key;
+    if (current && current.item === key) { painted = key; illuminate(); }
     if (confirmed === key) hung(current);
     if (failed === key) { failed = null; failures = 0; }
   } catch (error) {
@@ -205,6 +266,7 @@ function update(view, command) {
   if (selecting && current && current.collections[cursor] !== view.collections[cursor]) closePicker();
   if (confirmed && confirmed !== view.item) closePicker();
   current = view;
+  illuminate();
   if (command.action === 'select' && choosing === command.collection) {
     if (view.collection !== choosing) pickFailed();
     else {
@@ -243,9 +305,14 @@ function update(view, command) {
 }
 // Only orders this page's reports. Authentication still uses the room key.
 const client = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-let sequence = 0;
+let sequence = 0, brightness = null, lamp = false;
+function dim(value) {
+  if (!Number.isFinite(value) || value < 10 || value > 100 || value === brightness) return;
+  brightness = value;
+  $('#shade').style.opacity = String((100 - value) / 100);
+}
 function report() {
-  return {action:'report', client, sequence:++sequence, visible:!document.hidden,
+  return {action:'report', lamp, texture:$('#relief').hidden ? 0 : texture, brightness, client, sequence:++sequence, visible:!document.hidden,
           showing:noteId || (painted ? 'art' : null)};
 }
 async function sync(action) {
@@ -262,6 +329,12 @@ async function sync(action) {
       status = 'Connected'; misses = 0;
       // The reply's remaining lifetime was measured before it crossed the LAN.
       if (view.note) view.note.ms -= Math.max(0, Date.now() - sent);
+      dim(view.brightness ?? 100);
+      lamp = view.lamp === true;
+      const levels=view.levels || {};
+      texture = lamp ? (levels.texture ?? 55) : 0;
+      $('#lamp').style.opacity = String(lamp ? (levels.glow ?? 75)/100 : 0);
+      $('#relief').style.opacity = String(texture/100);
       update(view, command);
       if (['next','previous','pause','resume'].includes(command.action) && !noteId && !selecting) showInfo();
     }
@@ -341,6 +414,7 @@ document.addEventListener('visibilitychange', () => {
   epoch++;
   clearTimeout(pollTimer);
   if (document.hidden) {
+    clearRelief();
     queue.length = 0;
     clearCard(); closePicker(); hideInfo();
     if (flight) flight.abort();

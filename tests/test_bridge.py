@@ -57,6 +57,44 @@ class Bridge(unittest.TestCase):
         self.assertEqual(rooms['living'].collection,'Test')
         self.assertEqual(rooms['family'].collection,server.BUILTIN)
 
+    def test_brightness(self):
+        from time import strptime
+        for clock, level in [('06:59',30),('07:05',45),('07:15',75),('10:15',90),
+                             ('18:15',55),('22:15',30),('00:00',30)]:
+            self.assertEqual(server.daylight(strptime(clock,'%H:%M')),level)
+        cmd = dict(action='brightness',level=45)
+        self.request('tv/living','living-test',cmd,400)
+        for bad in (True, 0, 101, '40', 23.1, None):
+            self.request('control/living',data=dict(cmd,level=bad),code=400)
+        before = self.http.screens['living'].changed
+        self.request('control/living',data=cmd)
+        self.assertEqual(before,self.http.screens['living'].changed)
+        self.assertEqual(self.request('tv/living','living-test')['brightness'],45)
+        self.assertEqual(self.request('control/family')['light'],'auto')
+        rooms = server.load_rooms(self.http.choices,self.http.library[0])
+        self.assertEqual(rooms['living'].light,45)
+        self.request('control/living',data=dict(cmd,level='auto'))
+        self.assertEqual(self.request('control/living')['light'],'auto')
+
+    def test_lighting_presets(self):
+        def set_light(setting, level, code=200):
+            return self.request('control/living',data=dict(action='brightness',setting=setting,level=level),code=code)
+        set_light('evening',27)
+        set_light('lamp','on')
+        for setting, level in [('lamp',10), ('day','auto'), ('night',1), ('bad',75)]:
+            set_light(setting, level, 400)
+        rooms = server.load_rooms(self.http.choices,self.http.library[0])
+        self.assertEqual(rooms['living'].levels['evening'],27)
+        self.assertTrue(rooms['living'].lamp)
+        self.assertFalse(rooms['family'].lamp)
+        self.assertEqual(rooms['family'].levels['evening'],55)
+        with patch('server.save_rooms', side_effect=OSError):
+            set_light('evening',55,503)
+        self.assertEqual(self.request('control/living')['levels']['evening'],27)
+        set_light('texture',0)
+        set_light('glow',101,400)
+        self.assertEqual(set_light('defaults','auto')['levels'],dict(server.DEFAULTS,glow=75,texture=0))
+
     def test_roles(self):
         self.request('control/family','family-test',code=401)
         self.request('tv/family','living-test',code=401)
