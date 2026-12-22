@@ -97,6 +97,17 @@ let reliefKey=null, reliefTimer, texture=0;
 // Scale the shared slider for each reproduction. A missing entry means lamp only.
 // Match both collection and full label so a personal folder cannot inherit a treatment.
 const impasto = new Map([
+  ['Water and Weather',new Map([
+    ["Claude Monet — The Seine at Giverny", 0.55],
+    ["Auguste Renoir — Regatta at Argenteuil", 0.55],
+    ["Claude Monet — Banks of the Seine, Vétheuil", 0.85],
+    ["Gustave Caillebotte — Skiffs", 0.75],
+    ["Claude Monet — The Bridge at Argenteuil", 0.75],
+    ["Georges Seurat — Seascape at Port-en-Bessin, Normandy", 0.65],
+    ["Eugène Boudin — Low Tide at Scheveningen", 0.65],
+    ["Camille Pissarro — The Louvre, Afternoon, Rainy Weather", 0.5],
+    ["Camille Pissarro — Charing Cross Bridge, London", 0.5],
+  ])],
   ["Color and form", new Map([
     ["Marsden Hartley — The Last of New England—The Beginning of New Mexico", 0.8],
     ["Arthur Wesley Dow — Boats at Rest", 0.7],
@@ -152,6 +163,23 @@ function reliefStrength(view) {
   const group = impasto.get(view.collection);
   return group && view.label && group.get(view.label.normalize('NFC')) || 0;
 }
+// One source position, beam width and color for both the wash and the paint.
+let optics = {x:.5, size:1, color:[255,218,152]}, opticsKey='';
+function aim(levels) {
+  const {direction=100, warmth=100, spread=100}=levels;
+  const key=[direction,warmth,spread].join('/');
+  if (opticsKey===key) return;
+  opticsKey=key;
+  const x=.5+(direction-100)*.0038, size=.52+spread*.0048;
+  const stops=[[194,222,255],[255,218,152],[255,158,74]];
+  const a=warmth<100?0:1, t=warmth/100-a;
+  const color=stops[a].map((v,i)=>Math.round(v*(1-t)+stops[a+1][i]*t));
+  optics={x,size,color};
+  const beam='radial-gradient(ellipse '+(63*size)+'% 97% at '+(x*100)+'% -8%,rgba('+color+',.13),rgba('+color+',.045) 52%,transparent 84%),'+
+    'radial-gradient(ellipse '+(76*size)+'% 108% at '+(x*100)+'% 8%,transparent 18%,rgba(23,13,7,.06) 56%,rgba(10,7,5,.24) 90%,rgba(6,4,3,.36) 115%)';
+  $('#lamp').style.background=$('#boost').style.background=beam;
+  clearRelief();
+}
 let paintBounds = null;
 function clearRelief() {
   clearTimeout(reliefTimer);
@@ -168,7 +196,10 @@ function illuminate() {
   clearRelief();
   reliefKey=painted;
   const layer=$('#relief'), w=canvas.width, h=canvas.height;
-  const row=w*4;
+  const row=w*4, source=optics.x*w;
+  const glint=optics.color.map(v=>Math.round((255+v)/2));
+  const beam=new Float32Array(w);
+  for(let x=0;x<w;x++) beam[x]=Math.max(.04,1-.55*Math.pow(2*(x-source)/(w*optics.size),2));
   const [left,top,right,bottom]=paintBounds;
   let y=top;
   // Carry shadows across strip boundaries without leaving a line every 48 rows.
@@ -188,14 +219,16 @@ function illuminate() {
         const height=1-.60*(y+j)/h;
         for(let x=left;x<right;x++) {
           const i=(j+3)*row+x*4, k=i-3*row;
-          const direction=x<w/2 ? row-4 : row+4;
+          const dx=Math.abs(x-source)<w*.12 ? 0 : x<source ? -1 : 1;
+          const direction=row+dx*4;
           const strength=Math.max(ridge(pixels,i,row*2),.8*ridge(pixels,i,direction*2));
           if (!strength) continue;
-          const shine=gain*strength*height*(1-.55*Math.pow(2*x/w-1,2));
+          const shine=gain*strength*height*beam[x];
           // A warm glint on the upper lip, a much softer shadow just below.
-          d[k]=255; d[k+1]=239; d[k+2]=203; d[k+3]=204*shine;
-          if(j+1<count) d[k+row+3]=84*shine;
-          else carry[x*4+3]=84*shine;
+          d[k]=glint[0]; d[k+1]=glint[1]; d[k+2]=glint[2]; d[k+3]=204*shine;
+          if(x+dx<left || x+dx>=right || y+j+1>=bottom) continue;
+          if(j+1<count) d[k+direction+3]=84*shine;
+          else carry[(x+dx)*4+3]=84*shine;
         }
       }
       ctx.putImageData(out,0,y);
@@ -236,14 +269,46 @@ const renderers = {
     } finally { URL.revokeObjectURL(url); }
   }
 };
+// The bundled JPEG is a permanent still for older clients. On this TV
+// the same scene follows local time, with no continuous animation.
+let lastMinute = null;
+const useStill=new Set();
+function livingPrint(view) {
+  if (useStill.has(view.item)) return false;
+  if (view.collection==='Painted hours') return typeof drawWeather==='function' && weatherTitles[view.index]===view.label;
+  return view.collection==='Tidelands' && typeof drawTidelands==='function' &&
+    tidalTitles[view.index]===view.label;
+}
+function hangTide(view) {
+  const now=new Date(), minute=config.previewMinute ?? (now.getHours()*60+now.getMinutes());
+  if (painted===view.item && (view.paused || lastMinute===minute)) return true;
+  const ctx=canvas.getContext('2d');
+  ctx.save();
+  try {
+    (view.collection==='Painted hours'?drawWeather:drawTidelands)(canvas,view.index,minute);
+    lastMinute=minute;
+    return true;
+  } catch (_) {
+    // Recover with the JPEG without turning a local draw failure into a
+    // network error or retrying the renderer every poll.
+    useStill.add(view.item);
+    painted=null;
+    return false;
+  } finally { ctx.restore(); }
+}
 async function artwork(key) {
-  if (pending || painted === key) return;
+  if (pending) return;
+  if (painted === key) {
+    if (!livingPrint(current) || selecting || noteId || hangTide(current)) return;
+  }
   // A picture that would not load stays off the wall for a while. The last one keeps hanging.
   if (failed === key && Date.now() < retryAt) return;
   const born = epoch;
   pending = key;
   try {
-    await renderers[key.startsWith('print:') ? 'print' : 'photo'](key, born);
+    if (!livingPrint(current) || !hangTide(current)) {
+      await renderers[key.startsWith('print:') ? 'print' : 'photo'](key, born);
+    }
     if (born !== epoch || document.hidden) return;
     if (current && current.item === key) { painted = key; illuminate(); }
     if (confirmed === key) hung(current);
@@ -366,6 +431,9 @@ function update(view, command) {
       // A tiny postage stamp cut from the picture on the wall.
       $('.stamp canvas').getContext('2d').drawImage(canvas,880,130,760,900,0,0,152,180);
       $('footer span:last-child').textContent = 'OK to mark as seen';
+      const paper=note.paper==='airmail'||note.paper==='midnight'?note.paper:'classic';
+      $('article').className=paper;
+      $('article small').textContent={classic:'House post',airmail:'Air mail  ·  Pacific coast',midnight:'Night letter'}[paper];
       $('p').textContent = note.text;
       $('#to').textContent = 'To the '+room+' room';
       card.hidden = false;
@@ -386,6 +454,7 @@ function dim(value) {
 }
 function report() {
   return {action:'report', lamp, texture:$('#relief').hidden ? 0 : texture, brightness, client, sequence:++sequence, visible:!document.hidden,
+          livingItem:painted, livingMinute:current && painted===current.item && livingPrint(current)?lastMinute:null,
           showing:noteId || (painted ? 'art' : null)};
 }
 async function sync(action) {
@@ -405,6 +474,7 @@ async function sync(action) {
       dim(view.brightness ?? 100);
       lamp = view.lamp === true;
       const levels=view.levels || {};
+      aim(levels);
       texture = lamp ? (levels.texture ?? 55) : 0;
       const glow=lamp ? (levels.glow ?? 75)/100 : 0;
       $('#lamp').style.opacity = String(Math.min(1,glow));

@@ -47,6 +47,55 @@ class Bridge(unittest.TestCase):
         self.assertEqual(response.status,code)
         return json.loads(body) if response.getheader('Content-Type')=='application/json' else body
 
+    def test_shuffle(self):
+        groups = {'A':['a','b'],'B':['c','d','e'],'C':['z']}
+        s = server.Screen()
+        s.command(dict(action='shuffle', collections=['A','B']),groups,True)
+        def move(action):
+            s.command(dict(action=action),groups,False)
+            return s.view(groups)['item']
+        def current():
+            view = s.view(groups)
+            self.assertEqual(groups[view['collection']][view['index']], view['item'])
+            return view['item']
+        first=current()
+        self.assertEqual(move('previous'), first)
+        order=[first]+[move('next') for _ in range(4)]
+        self.assertEqual(set(order),set('abcde'))
+        second=move('next')
+        self.assertNotEqual(second,order[-1])
+        self.assertEqual(move('previous'),order[-1])
+        self.assertEqual(move('previous'),order[-2])
+        self.assertEqual(move('next'),order[-1])
+        self.assertEqual(move('next'),second)
+        move('pause')
+        with patch.object(server.time,'monotonic',return_value=s.changed+15):
+            s.update(groups,10)
+        self.assertEqual(current(),second)
+        move('resume')
+        with patch.object(server.time,'monotonic',return_value=s.changed+15):
+            s.update(groups,10)
+        self.assertNotEqual(current(),second)
+        self.assertEqual(set([second,current()]+[move('next') for _ in range(3)]),set('abcde'))
+
+    def test_shuffle_requests(self):
+        names=[server.BUILTIN,'Test']
+        cmd=dict(action='shuffle',collections=names)
+        for value in [[],names[:1],['Test','Test'],['Test','missing'],['Test',None],None,'Test']:
+            self.request('control/living',data=dict(action='shuffle',collections=value),code=400)
+        self.request('tv/living','living-test',cmd,400)
+        self.assertEqual(self.request('control/living',data=cmd)['shuffle'],names)
+        rooms=server.load_rooms(self.http.choices,self.http.library[0])
+        self.assertEqual(set(rooms['living'].shuffle.names),set(names))
+        self.assertIsNone(rooms['family'].shuffle)
+        self.assertIsNone(server.load_rooms(self.http.choices,{server.BUILTIN:['a']})['living'].shuffle)
+        with patch.object(server,'save_rooms',side_effect=OSError):
+            self.request('control/living',data=dict(action='select',collection='Test'),code=503)
+        self.assertEqual(self.request('control/living')['shuffle'],names)
+        self.request('tv/living','living-test',dict(action='select',collection='Test'))
+        self.assertEqual(self.request('control/living')['shuffle'],[])
+        self.assertIsNone(server.load_rooms(self.http.choices,self.http.library[0])['living'].shuffle)
+
     def test_collections(self):
         self.request('control/living',data=dict(action='select',collection='Test'))
         a = self.request('tv/living','living-test')
@@ -56,6 +105,19 @@ class Bridge(unittest.TestCase):
         rooms = server.load_rooms(self.http.choices,self.http.library[0])
         self.assertEqual(rooms['living'].collection,'Test')
         self.assertEqual(rooms['family'].collection,server.BUILTIN)
+
+    def test_stationery_and_light(self):
+        for key in ['direction','warmth','spread']:
+            for value in [0,100,200,201,-1]:
+                result=self.request('control/living',data=dict(action='brightness',setting=key,level=value),
+                                    code=200 if 0 <= value <= 200 else 400)
+                if 0 <= value <= 200:
+                    self.assertEqual(result['levels'][key], value)
+            self.assertEqual(server.load_rooms(self.http.choices,self.http.library[0])['living'].levels[key],200)
+        for paper in ['classic','midnight','airmail']:
+            self.request('control/living',data=dict(action='postcard',text='Moonrise',paper=paper))
+            self.assertEqual(self.request('tv/living','living-test')['note']['paper'],paper)
+        self.request('control/living',data=dict(action='postcard',text='Moonrise',paper='unexpected'),code=400)
 
     def test_brightness(self):
         from time import strptime
@@ -97,7 +159,7 @@ class Bridge(unittest.TestCase):
         set_light('glow',75)
         self.assertEqual(set_light('day',150)['levels']['day'],150)
         self.assertEqual(set_light('light',1)['brightness'],1)
-        self.assertEqual(set_light('defaults','auto')['levels'],dict(server.DEFAULTS,glow=75,texture=0))
+        self.assertEqual(set_light('defaults','auto')['levels'],{**server.DEFAULTS,**server.EFFECTS,'texture':0})
 
     def test_roles(self):
         self.request('control/family','family-test',code=401)
@@ -147,6 +209,20 @@ class Bridge(unittest.TestCase):
         with patch('server.save_rooms', side_effect=OSError):
             self.request('control/living', data=dict(action='select', collection='Test'), code=503)
         self.assertEqual(self.request('tv/living', 'living-test')['item'], 'print:1')
+
+    def test_living_frame_must_match_visible_item(self):
+        item = self.request('tv/living', 'living-test')['item']
+        def frame(minute, visible=True):
+            self.request('tv/living', 'living-test', dict(action='report', visible=visible,
+                         showing='art', livingItem=item, livingMinute=minute))
+            return self.request('control/living')['living_minute']
+        self.assertEqual(frame(0), 0)
+        for invalid in (-1, True, 1440, None):
+            self.assertIsNone(frame(invalid))
+        self.assertIsNone(frame(10, False))
+        self.assertEqual(frame(1439), 1439)
+        self.request('control/living', data=dict(action='next'))
+        self.assertIsNone(frame(12))
 
     def test_late_report_after_clear(self):
         note = self.request('control/living', data=dict(action='postcard', text='Tea?'))['pending']

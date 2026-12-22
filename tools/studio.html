@@ -1,0 +1,98 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Afterglow · Studies in light</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important} body{margin:auto;background:#112b30;color:#f6ebd3;font:15px system-ui;padding:3vw;max-width:1750px}
+header,.line,label{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:24px} h1,h2{font:normal 36px Georgia,serif;margin:0} h1 i{color:#e4b677;font-size:24px} h2{font-size:24px}
+small{letter-spacing:.17em;text-transform:uppercase;font-size:11px;color:#ecc48a}
+main{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:3vw}
+iframe:fullscreen{width:100%;height:100%}iframe{display:block;border:0;width:100%;aspect-ratio:16/9;box-shadow:0 12px 32px #051c1e80;background:#0d252b}
+button,select,input,textarea{font:inherit;color:inherit;accent-color:#e4ab70;cursor:pointer}
+button,select,textarea{border:1px solid #ffffff38;background:#204249;border-radius:10px;padding:9px 13px;max-width:100%}
+button:hover,select:hover{background:#30575b}button:focus-visible{outline:2px solid #f5bb80}
+#send{background:#efd4aa;color:#15353c}textarea{cursor:text;resize:vertical;width:100%}
+label{gap:8px;margin:14px 0}input[type=range]{min-width:0;width:48%;margin-left:auto}output{font-variant-numeric:tabular-nums;color:#ecc48a;min-width:38px;text-align:right}
+p{font-size:14px;line-height:1.55;color:#b9d1ca}section{border-top:1px solid #ffffff29;padding:18px 0}#caption{margin:22px 0}
+#caption h2{margin:8px 0}#caption button{font-size:20px}#caption div{flex:1}
+#clock{width:65%} #time{min-width:50px}
+@media(max-width:890px){main{display:block}header small{display:none}h1{font-size:30px}h1 i{font-size:18px}aside{max-width:520px;margin:auto}}
+</style>
+<header><h1>Afterglow <i> &nbsp; Studies in light</i></h1><small>Local preview &nbsp; / &nbsp; 01</small></header>
+<main><div>
+<iframe title="Art on the wall"></iframe>
+<div class="line" id="caption"><div><small id="folio"></small><h2 id="title"></h2></div>
+<button id="prev" aria-label="Previous artwork">←</button><button id="next" aria-label="Next artwork">→</button><button id="full">Full screen</button></div>
+<section id="tide"><div class="line"><h2>Coastal time</h2><button id="now">Live</button></div>
+<label>Hour<input id="clock" type="range" min="0" max="1439" step="1"><output id="time"></output></label>
+<p>Move through a day in a few seconds. Live follows the Mac’s clock, one quiet change per minute.</p></section>
+</div><aside>
+<div class="line"><h2>Gallery</h2><select aria-label="Collection" id="show"></select></div>
+<p id="intro"></p>
+<section><div class="line"><h2>Picture light</h2><input id="lamp" type="checkbox" aria-label="Picture light" checked></div>
+<div id="ranges"></div><p id="hint"></p></section>
+<section><div class="line"><h2>House post</h2><select id="paper" aria-label="Paper"><option value="midnight">Night letter</option><option value="airmail">Air mail</option><option value="classic">House post</option></select></div>
+<p><textarea aria-label="Note" maxlength="120" rows="3">Come outside. The moon is caught in the trees.</textarea></p>
+<div class="line"><button id="send">Preview postcard</button><button id="clear">Take down</button></div>
+<p>Only on this page. Click the picture and press Enter to postmark a note.</p></section>
+</aside></main>
+<script>
+/* bundle */
+const q=s=>document.querySelector(s),wall=q('iframe'),groups=Object.keys(bundle.shows),levels={glow:105,direction:100,warmth:100,spread:100,texture:90};
+let group=groups[0],index=0,card=null,accepted=null,paused=false;
+const refresh=()=>wall.contentWindow.refreshWall?.();
+for(const name of groups) q('#show').add(new Option(name,name));
+for(const [i,k] of Object.keys(levels).entries()){
+  const label=document.createElement('label');
+  label.textContent=['Strength','Direction','Warmth','Spread','Paint relief'][i];
+  const input=document.createElement('input'),out=document.createElement('output');
+  input.type='range';input.max=200;input.value=levels[k];input.id=k;out.textContent=levels[k];
+  input.oninput=()=>{out.textContent=levels[k]=Number(input.value);refresh()};
+  label.append(input,out);q('#ranges').append(label);
+}
+function update(){
+  const items=bundle.shows[group];
+  index=(index+items.length)%items.length;
+  q('#show').value=group;q('#title').textContent=items[index].label;
+  q('#folio').textContent=group+'   /   '+(index+1)+' of '+items.length;
+  const living=['Tidelands','Painted hours'].includes(group);
+  q('#tide').hidden=!living;
+  const paint=!living && group!=='Paper tides';
+  q('#texture').parentNode.hidden=!paint;
+  q('#hint').textContent=paint?'Move the lamp left or right to see fine ridges catch the light.':'Smooth prints use the broad light. Try Monet or Van Gogh to see the paint relief.';
+  q('#intro').textContent=living?'Three living prints, drawn from the hour of the day.':group==='Paper tides'?'Four studies in torn paper, ink and the shapes of the shore.':'Study the surface of a painting under a movable lamp.';
+}
+q('#show').onchange=e=>{group=e.target.value;index=0;update();refresh()};
+q('#lamp').onchange=refresh;
+q('#prev').onclick=()=>{index--;update();refresh()};
+q('#next').onclick=()=>{index++;update();refresh()};
+q('#full').onclick=()=>wall.requestFullscreen();
+q('#send').onclick=()=>{const text=q('textarea').value.trim();if(text){card={id:String(Date.now()),paper:q('#paper').value,text,until:Date.now()+45000};refresh()}};
+q('#clear').onclick=()=>{card=null;refresh()};
+let live=true;
+function tick(){
+  const d=new Date(),clock=q('#clock');
+  if(live) clock.value=d.getHours()*60+d.getMinutes();
+  const mins=Number(clock.value);
+  q('#time').textContent=[Math.floor(mins/60),mins%60].map(v=>String(v).padStart(2,'0')).join(':');
+  q('#now').textContent=live?'Live ✓':'Live';
+  wall.contentWindow.studioMinute=live?null:mins;
+}
+q('#now').onclick=()=>{live=true;tick();refresh()};
+q('#clock').oninput=()=>{live=false;tick();refresh()};
+setInterval(tick,10000);
+window.previewFetch=async(url,options)=>{
+  if(!options.body)return fetch('data:image/jpeg;base64,'+bundle.images[url.split('/').pop()]);
+  const cmd=JSON.parse(options.body);
+  if(cmd.action==='ack' && card?.id===cmd.id){accepted=card.id;card=null}
+  if(cmd.action==='next')index++;
+  if(cmd.action==='previous')index--;
+  if(cmd.action==='select'){group=cmd.collection;index=0}
+  if(['pause','resume'].includes(cmd.action))paused=cmd.action==='pause';
+  if(cmd.action!=='report')update();
+  const items=bundle.shows[group];
+  return Response.json({...items[index],index,collection:group,collections:groups,count:items.length,
+    lamp:q('#lamp').checked,levels,brightness:100,paused,acknowledged:accepted,
+    note:card&&{...card,ms:card.until-Date.now()}});
+};
+update();wall.onload=tick;wall.srcdoc=bundle.tv;
+</script></html>

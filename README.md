@@ -9,6 +9,16 @@ A local art gallery and household post for Samsung TVs. A signed build has run o
 | Living room | 65″ CU7000 | Already here. First target for signed installation, remote navigation, power and recovery tests. |
 | Family room | 75″ QN90H Neo QLED | Purchased, delivery expected about two days after purchase. Repeat the device tests separately before enabling any automation. Protect Xbox viewing. |
 
+## Studies in light
+
+Build the offline preview with `node tools/studio.cjs` (requires @napi-rs/canvas) and open `.local/Afterglow.html`. No TV or HA connection is used. Scrub through a day in Painted hours or Tidelands, hang a Paper tides collage, or choose Monet and move the picture light. The postcard preview stays on this page.
+
+TV 0.1.7 uses the lamp position for the broad wash and the small shadow under each detected paint ridge. Direction, warmth and spread each range from 0 to 200. At 100 the lamp is centered with the original warm color and beam width. Higher values move it right, warm it or widen it. These settings persist per room. The new stationery choices keep the existing acknowledgement behavior. Older TVs display the classic note and static artwork.
+
+## Art tasting
+
+Run `node tools/tasting.cjs` with @napi-rs/canvas and open `.local/Art tasting.html`. Compare 12 trios using the living room’s fill framing. Choose one favorite or pass, mark other contenders, and add notes. The browser remembers progress if local storage is available. Save picks exports a private JSON shortlist with the titles and notes. The exercise makes no changes to the TV or HA.
+
 ## Try the gallery
 
 From this folder, run `python3 server.py` with Python 3.9 or newer. Open [Family room](http://127.0.0.1:8787/) and [Living room](http://127.0.0.1:8787/?living) in separate windows. The demo is loopback only and uses the public token demo. Keep it local. Close the server with Control-C.
@@ -17,7 +27,7 @@ From this folder, run `python3 server.py` with Python 3.9 or newer. Open [Family
 - In the picker on the current collection, Left or Right toggles Fill screen and Framed. OK saves the choice on this display. Back cancels. Living defaults to Fill and family to Framed. Fill crops edges to 16∶9 without stretching. Framed preserves the entire composition.
 - OK on art shows details. OK again pauses or resumes rotation. Rotation defaults to 30 minutes. Try `python3 server.py --seconds 15` for a quick preview.
 - Add a folder per person, theme or season to `.local/art/`. Put JPEG, PNG or WebP files directly inside it and restart the bridge. Use a two-digit prefix and a space to set order. The folder name becomes the collection. Pacific coast is reserved. The chosen collection persists per room. Demo and LAN choices are separate. All rooms can see all collections.
-- The 81 JPEGs in `gallery/` and three built-in prints form sixteen collections. The prototype draws to a 1920 × 1080 canvas. The 4K files also work independently. See ART.md for dimensions and provenance.
+- The 107 JPEGs in `gallery/` and three built-in prints form twenty collections. The prototype draws to a 1920 × 1080 canvas. The 4K files also work independently. See ART.md for dimensions and provenance.
 
 In a second terminal, try a message. OK stamps it as seen. Back puts it away without sending an acknowledgment. It also expires on its own.
 
@@ -28,6 +38,20 @@ curl -H 'Authorization: Bearer demo' -H 'Content-Type: application/json' \
 
 curl -H 'Authorization: Bearer demo' http://127.0.0.1:8787/control/family
 ```
+
+## Living art and the dashboard
+
+With TV 0.1.8 and bridge 0.7.0, choose **Painted hours** for three slowly changing waterfront paintings or **Tidelands** for graphic landscapes. Each scene follows the TV clock. **Drawn** in the room panel shows the last local minute rendered on the TV. Pause holds it. The readout disappears on a still fallback. The bridge returns this as `living_minute` only for a fresh, visible report matching the current item. The interval controls how long a piece hangs. Choose three hours for a longer visit.
+
+The panel view uses the browser width for playback, lighting and covers. **House post** opens the room’s postcard. **Daily schedule** includes daylight resume where configured. Phones stack the controls above the grid. After updating the card and covers, change the Lovelace resource version and refresh open tabs.
+
+## Shuffle collections
+
+On the HA dashboard choose a room and tap **Shuffle** beside Collections. The current collection starts checked. Tap covers or **Select all**, then **Play shuffle**. **Edit shuffle** opens the set again. **Cancel** discards edits. Outside the editor, tap a single cover to return to ordinary playback. On the TV, hanging a different collection also ends shuffle.
+
+The Yellow deals every artwork from the chosen collections once in random order before reshuffling, avoiding an immediate repeat at the boundary. A larger collection contributes more works. The timer and Next advance the same sequence. Previous retraces the current and preceding cycle and stops at the earliest available work. Pause holds timed rotation. The title, index, lamp treatment and living artwork all follow the actual source collection. Each room remembers its selection across restarts and begins a fresh shuffle with the available collections. A restart clears navigation history.
+
+The HA action is `script.afterglow_shuffle` with a room and a list of two or more distinct collection names. On the bridge, POST to the room's control endpoint with `{"action":"shuffle","collections":["Tidelands","Paper tides"]}`. Control status returns the selected names in `shuffle` or an empty list in single mode. No TV package change is needed.
 
 ## Try the CU7000 first
 
@@ -65,7 +89,7 @@ data:
     collection: "Monet • Haystacks"
 ```
 
-Use family or living. The command object accepts select with collection, next, previous, pause, resume, interval with seconds from 5 through 86400, postcard with text up to 120 characters and optional seconds from 1 through 3600, or clear. Each new postcard replaces the previous one. The interval and pause settings last until restart.
+Use family or living. The command object accepts select with collection, next, previous, pause, resume, interval with seconds from 5 through 86400, postcard with text up to 120 characters and optional paper (classic, airmail or midnight) and seconds from 1 through 3600, or clear. Each new postcard replaces the previous one. The interval and pause settings last until restart.
 
 Both sensors report recent client visibility. They do not measure physical TV power. Match last_postcard against last_shown to check the client reported it visible, and against acknowledged to check OK. IDs persist until superseded or the server restarts. A visible report cannot prove someone saw the picture.
 
@@ -73,7 +97,7 @@ Both sensors report recent client visibility. They do not measure physical TV po
 
 Load [dashboard.yaml](home-assistant/dashboard.yaml) as a second package alongside afterglow.yaml. Set the living room media player entity in both that file and [dashboard.json](home-assistant/dashboard.json). In HA secrets.yaml set `afterglow_app_url` to `http://TV_IP:8001/api/v2/applications/HaArtTV001.Afterglow`, `afterglow_gallery_url` to `http://BRIDGE_IP:8787/tv/living` and `afterglow_living_auth` to the living room bearer value. Set `afterglow_wake_auth` per the [private wake setup](home-assistant/app/README.md#optional-living-room-ip-remote). Also define `afterglow_living_url` and `afterglow_family_url` as `http://BRIDGE_IP:8787/control/living` and `http://BRIDGE_IP:8787/control/family`. Validate and check that the room sensors and scripts loaded.
 
-With the canvas dependency installed, run `node tools/dashboard-art.cjs PATH_TO_WWW/afterglow`. Copy [afterglow-card.js](home-assistant/afterglow-card.js) beside the ten generated covers. Add `/local/afterglow/afterglow-card.js` as a JavaScript module resource. Only put public art there. Create a new HA dashboard with the views in dashboard.json. Reload the browser after adding the module.
+With the canvas dependency installed, run `node tools/dashboard-art.cjs PATH_TO_WWW/afterglow`. Copy [afterglow-card.js](home-assistant/afterglow-card.js) beside the eighteen generated covers. Add `/local/afterglow/afterglow-card.js` as a JavaScript module resource. Only put public art there. Create a new HA dashboard with the views in dashboard.json. Reload the browser after adding the module.
 
 Use the room buttons above the gallery to change destinations. Each room has an independent draft and receipt. The unpaired family room allows choosing its opening collection on the bridge. Launch and messaging stay hidden until configured. The four shared scripts accept `room` with `living` (default for existing callers) or `family`.
 
@@ -90,7 +114,7 @@ Install a signed family build with its own key. Test HDMI, suspend and launch in
 
 Use bridge 0.2.3 or newer and TV app 0.1.5 or newer. The bridge uses its local time zone (HA Supervisor supplies TZ on the Yellow). In the dashboard, drag **Art brightness** to hold a manual value from 1–150% for that room. **Auto** returns to the schedule. Open **Daily schedule** to edit each target. Defaults are 75% at 7 am, 90% at 10 am, 55% at 6 pm and 30% at 10 pm. Each transition takes 15 minutes, including the morning fade from the night setting. Restoring defaults returns to Auto. The clock does not wake or switch the TV.
 
-**Picture light** adds a warm overhead falloff. Its strength and **Paint texture** each range from 0–200%. The latter estimates glints on 32 selected paintings (TV app 0.1.6) using narrow, low-chroma ridges. The strength is tuned per reproduction. Run `node tests/texture.cjs` with the canvas dependency to verify both framings against the gallery. Try the slider around 50–100%. Compare the sky in *Wheat Field with Cypresses* at 0% and 100%. The estimate can also accentuate fine grain. No changes are baked into the originals. Menus and postcards remain legible above both effects. New rooms start with the lamp off. Per-room choices persist in choices.json.
+**Picture light** adds a warm overhead falloff. Its strength and **Paint texture** each range from 0–200%. The latter estimates glints on 41 selected paintings (TV app 0.1.8) using narrow, low-chroma ridges. The strength is tuned per reproduction. Run `node tests/texture.cjs` with the canvas dependency to verify both framings against the gallery. Try the slider around 50–100%. Compare the sky in *Wheat Field with Cypresses* at 0% and 100%. The estimate can also accentuate fine grain. No changes are baked into the originals. Menus and postcards remain legible above both effects. New rooms start with the lamp off. Per-room choices persist in choices.json.
 
 Use `script.afterglow_brightness` with `room`, `setting` and `level`. Settings are `light` (manual percentage or auto), `morning`, `day`, `evening`, `night`, `defaults` (auto), `lamp` (quoted on/off), `glow` and `texture`. The brightness sensor reports the target, with `applied`, `lit` and `texture` from recent TV reports. Brightness percentages describe digital image intensity. They do not measure panel luminance. Above 100% digital gain can clip highlights.
 
@@ -114,7 +138,7 @@ The recorder samples every three seconds until the deadline or Ctrl-C. Each read
 
 Configure both the media player and remote entity IDs in dashboard.yaml and resume.yaml. The card expects matching entity names in the two domains. Manual wake requires the [Yellow IP Remote setup](home-assistant/app/README.md#optional-living-room-ip-remote) with bridge 0.3.2 or later. Use a working `afterglow_app_url` whose GET returns a boolean `visible`.
 
-**Turn on & open Afterglow** requires confirmation, both HA entities off for 15 seconds, idle art and two direct standby checks. The Yellow sends one explicit power-on, then HA waits up to a minute for both power entities or visible art before a fresh readiness check (up to 15 seconds). Already visible art needs no launch. Otherwise the script can launch once after Samsung reports the TV input, a non-game picture mode and hidden YouTube and Afterglow, with no conflicting HA activity. Only a fresh gallery report confirms success. If confirmation fails, check the screen before doing anything else. A failed launch can leave the TV on. Stale HDMI labels can prevent a launch and other apps can still go undetected. Use only when present. No mute, volume, power toggle or retry commands are sent. Smart Hub can play a preview with sound.
+**Turn on & open Afterglow** requires confirmation, both HA entities off for 15 seconds, idle art and two direct standby checks. The Yellow sends one explicit power-on, then HA waits up to a minute for both power entities or visible art before a fresh readiness check (up to 15 seconds). Already visible art needs no launch. Otherwise the script can launch once after Samsung reports the TV input, a non-game picture mode and hidden YouTube and Afterglow, with no conflicting HA activity. Only a fresh gallery report confirms success. If confirmation fails, check the screen before doing anything else. A failed launch can leave the TV on. Stale HDMI labels can prevent a launch and other apps can still go undetected. Use only when present. During startup the script can repeat the read-only readiness check once after a conflicting app report, timeout or brief loss of HA power readings. Persistent app or input conflicts leave the screen alone. No mute, volume, power toggle or repeated launch commands are sent. Smart Hub can play a preview with sound.
 
 For the separate optional resume.yaml package, store the living room Wi-Fi MAC as `afterglow_living_mac` in HA secrets and verify Wake-on-LAN is available.
 

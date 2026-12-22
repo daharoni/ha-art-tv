@@ -372,7 +372,7 @@ test('suspend clears overlays and queued presses, reports hidden and stops polli
   t.visible(true);
   await t.advance(0);
   assert.equal(t.calls.length, quiet+1);
-  assert.deepEqual(t.calls[quiet], {action:'report', lamp:false, texture:0, brightness:100, client:hidden.client, sequence:hidden.sequence+1, visible:true, showing:'art'});
+  assert.deepEqual(t.calls[quiet], {action:'report', lamp:false, texture:0, brightness:100, client:hidden.client, sequence:hidden.sequence+1, livingItem:'print:0', livingMinute:null, visible:true, showing:'art'});
   assert.equal(t.sent('next').length, 0);
   await t.advance(1500);
   assert.equal(t.calls.length, quiet+2);

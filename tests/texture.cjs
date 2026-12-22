@@ -54,7 +54,7 @@ const tv=makeRenderer(canvas,()=>layer,{},'living',{hidden:false},async (_,file)
       }
     }
   }
-  assert.equal(count,32);
-  assert.equal(skipped,49);
+  assert.equal(count,41);
+  assert.equal(skipped,66);
   console.log(count+' paintings in both framing modes, '+skipped+' untouched images');
 })().catch(e=>{console.error(e);process.exitCode=1});

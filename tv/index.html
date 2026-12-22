@@ -24,6 +24,17 @@ small {font:600 .94vw sans-serif;letter-spacing:.18em;text-transform:uppercase;c
 p {font-size:3vw;line-height:1.12;margin:3vw 0;overflow-wrap:anywhere;white-space:pre-wrap}
 footer {display:flex;align-items:center;justify-content:space-between;border-top:1px solid #c9bda5;padding-top:1.2vw;font-style:italic;font-size:1.45vw}
 footer span:last-child {font:1.2vw sans-serif;color:#3d5d61}
+article.airmail {background:linear-gradient(#fcf3dc,#f2e4c6) padding-box,
+ repeating-linear-gradient(125deg,#bb4b37 0 1vw,#fff2d7 1vw 1.7vw,#255873 1.7vw 2.7vw,#fff2d7 2.7vw 3.4vw) border-box;
+ border:.52vw solid transparent;transform:rotate(1.3deg)}
+article.airmail small {color:#275775}
+article.midnight {color:#fff0cb;background:radial-gradient(ellipse at top left,#254d60,#121e39);
+ box-shadow:0 1vw 5vw #0d162692;transform:rotate(-.8deg)}
+article.midnight:before {border:1px solid #ebcd926b}
+article.midnight small,article.midnight footer span:last-child {color:#f4ca8a}
+article.midnight footer {border-color:#efdaac55}
+article.midnight small:before {content:"✦    ☾    ✧     ";font-size:1.55vw;letter-spacing:.3em}
+article.midnight p {font-style:italic}
 aside {max-width:90%;overflow-wrap:anywhere;position:absolute;bottom:6%;left:5%;background:#132d32ed;padding:1.4vw 2vw;border-radius:.4vw;font:1.2vw sans-serif}
 h1 {font:normal 2.3vw Georgia,serif;margin:0 0 .55vw}
 #diagnostics {margin:.7vw 0 0;color:#c2d0c7;font-size:1vw}
@@ -77,6 +88,8 @@ transition:opacity 1.2s ease}
 <div id="diagnostics"></div></aside>
 <script src="settings.js"></script>
 <script src="coast.js"></script>
+<script src="tidelands.js"></script>
+<script src="weather.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

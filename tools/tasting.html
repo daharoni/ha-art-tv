@@ -1,0 +1,111 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Afterglow · The hanging committee</title>
+<style>
+*{box-sizing:border-box}body{background:#10292e;color:#fff1d7;margin:auto;padding:4vw 3vw;max-width:2100px;font:16px system-ui}
+header,footer,nav,.row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header{padding-bottom:20px;border-bottom:1px solid #ffffff26;font:26px Georgia,serif}
+small{font:12px system-ui;color:#edbb83;letter-spacing:.13em;text-transform:uppercase}
+h1{font:normal clamp(30px,3.6vw,62px) Georgia,serif;margin:4vw 0 12px}p{color:#bdd3cb;line-height:1.6}
+main{display:grid;grid-template-columns:repeat(3,1fr);gap:1.6vw;margin:2.5vw 0}
+img{width:100%;display:block;aspect-ratio:16/9}h2{font:normal 22px Georgia,serif;line-height:1.2;margin:16px 0}
+button,textarea{cursor:pointer;border:1px solid #ffffff40;color:inherit;background:transparent;border-radius:24px;padding:10px 19px;font:15px system-ui}
+button:hover,button[aria-pressed=true],button:focus-visible{color:#09292b;background:#f3c47f}
+button:disabled{opacity:.35;cursor:default}
+.pic{width:100%;border:0;padding:0;border-radius:0;position:relative;box-shadow:0 8px 16px #00141870}
+.pic:hover,.pic[aria-pressed=true]{outline:3px solid #f3c47f;outline-offset:3px}
+.pic span{position:absolute;left:12px;bottom:12px;border-radius:50%;background:#10292e;color:#ffebc3;padding:7px 12px}
+section{display:flex;flex-direction:column}section .row{margin-top:auto}
+textarea{background:#18383d;cursor:text;width:min(100%,670px);border-radius:12px;padding:14px}textarea::placeholder{color:#b2c9c6}
+footer{margin-top:26px;border-top:1px solid #ffffff26;padding-top:26px}#next{background:#f8e3bc;color:#123135}
+dialog{padding:0;border:none;width:min(90vw,145vh);background:#132f35;color:#feeacc}
+dialog::backdrop{background:#001014de}dialog nav{padding:16px}
+[hidden]{display:none!important}@media(max-width:790px){main{grid-template-columns:1fr;gap:28px}button{font-size:14px;padding:9px 12px}h2{margin:10px 0}}
+</style>
+<header>Afterglow <small id="count"></small></header>
+<h1 id="question"></h1><p id="intro"></p>
+<main></main><textarea rows="2" maxlength="500" placeholder="What caught your eye? (optional)" aria-label="Notes"></textarea>
+<footer><nav><button id="back">Back</button><button id="none">No favorite</button></nav>
+<nav><button id="save">Save picks</button><button id="next">Next trio →</button></nav></footer>
+<p id="status">Your choices stay on this Mac. Save picks to keep a copy for the next gallery selection.</p>
+<dialog><img alt=""><nav><span></span><button id="close">Close</button></nav></dialog>
+<script>
+/* data */
+const q=s=>document.querySelector(s),sets=data.sets,key='afterglow.tasting.v1';
+let picks=data.picks;
+try{
+ const past=JSON.parse(localStorage.getItem(key));
+ if(Array.isArray(past)&&past.length>=picks.length)picks=past;
+}catch{}
+let index=0;while(index<sets.length&&picks[index]?.winner!=null)index++;
+const title=w=>w.label.split(' — ').slice(-1)[0];
+function record(){
+ try{localStorage.setItem(key,JSON.stringify(picks))}catch{q('#status').textContent='Use Save picks before closing this window.'}
+}
+function choose(i){
+ const p=picks[index];p.winner=i;
+ p.also=p.also.filter(j=>j!==i);
+ record();mark();
+}
+function mark(){
+ const p=picks[index];q('#next').disabled=p.winner==null;
+ q('#none').setAttribute('aria-pressed',p.winner===-1);
+ document.querySelectorAll('main section').forEach((section,i)=>{
+   section.querySelector('.pic').setAttribute('aria-pressed',p.winner===i);
+   const like=section.querySelector('.like');
+   like.disabled=p.winner===i;
+   like.textContent=p.winner===i?'My pick':p.also.includes(i)?'♥ Also liked':'♡ Also like';
+   like.setAttribute('aria-pressed',p.also.includes(i)||p.winner===i);
+ });
+}
+function show(w,i,done){
+ const section=document.createElement('section');
+ section.innerHTML='<button class="pic"><img alt=""><span></span></button><h2></h2><div class="row"><button class="like">♡ Also like</button><button class="large">Enlarge</button></div>';
+ section.querySelector('img').src=w.src;
+ section.querySelector('img').alt=w.label;
+ section.querySelector('span').textContent=done?'♥':'ABC'[i];
+ section.querySelector('h2').textContent=title(w);
+ const zoom=()=>{q('dialog img').src=w.src;q('dialog span').textContent=w.label;q('dialog').showModal()};
+ section.querySelector('.pic').onclick=done?zoom:()=>choose(i);
+ section.querySelector('.large').onclick=zoom;
+ section.querySelector('.like').hidden=done;
+ section.querySelector('.like').onclick=()=>{
+   const p=picks[index];
+   p.also=p.also.includes(i)?p.also.filter(j=>i!==j):[...p.also,i];
+   record();mark();
+ };
+ q('main').append(section);
+}
+function render(){
+ const done=index===sets.length;
+ q('main').replaceChildren();
+ q('#count').textContent=done?'Your selection':'Round '+(index+1)+' / '+sets.length;
+ q('#question').textContent=done?'On your wall':sets[index].theme;
+ q('#intro').textContent=done?'Your first choices. Save picks to include runners-up and notes.':'Which would you keep on the wall? Select the picture. Mark any others you like, too.';
+ q('#back').disabled=index===0;
+ q('#none').hidden=q('textarea').hidden=q('#next').hidden=done;
+ if(done){
+   picks.forEach((p,j)=>{if(p.winner>=0)show(sets[j].works[p.winner],j,true)});
+   if(!q('main').childElementCount) q('#intro').textContent='No favorites yet. Try a different selection next time.';
+ }else{
+   const p=picks[index]??={winner:null,also:[],note:''};
+   q('textarea').value=p.note;
+   sets[index].works.forEach((w,i)=>show(w,i,false));
+   q('#next').textContent=index===sets.length-1?'See my picks':'Next trio →';
+   mark();
+ }
+ window.scrollTo(0,0);
+}
+q('textarea').oninput=e=>{picks[index].note=e.target.value;record()};
+q('#none').onclick=()=>choose(-1);
+q('#back').onclick=()=>{index--;render()};
+q('#next').onclick=()=>{index++;render()};
+q('#close').onclick=()=>q('dialog').close();
+q('#save').onclick=()=>{
+ const rows=picks.flatMap((p,j)=>p.winner==null?[]:[{theme:sets[j].theme,
+  choices:sets[j].works.map(w=>w.label),winner:sets[j].works[p.winner]?.label||null,
+  also:p.also.map(i=>sets[j].works[i].label),note:p.note}]);
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}));
+ a.download='Afterglow-picks.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+render();
+</script></html>

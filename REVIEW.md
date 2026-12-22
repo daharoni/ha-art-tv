@@ -136,3 +136,29 @@ On the Yellow, bridge 0.4.0 used the existing 75% manual target. With Afterglow 
 Fable flagged a picture-mode race before discarding the saved baseline, a transient brightness dip on failed reads, startup recovery failures and excessive schedule polling. Version 0.4.1 rechecks the profile and value before yielding to manual adjustments, retains verified compensation through dropped reads, exposes check_restore in living-room control status when a pending journal cannot start, and groups fade changes by integer panel step while tracking. It checks deferred restoration more frequently during app transitions. Samsung has no atomic compare-and-set here. A profile switch during the final write can still race the checks. A remote adjustment to the same numeric level as the worker's own write is indistinguishable.
 
 The second supervised trial on 0.4.1 repeated 5 → 4 → 5 at the unchanged 75% slider position. About 19 seconds after Afterglow went hidden the worker was idle, the CU7000 read 5 in Movie and the restore file was gone. Samsung confirmed YouTube visible. These are two individual app switches, not a timing guarantee. Auto scheduling and interrupted writes were tested offline. Power loss, HDMI transitions and overnight recovery still need live testing.
+
+### CU7000 · manual wake during a startup power transition
+
+The Yellow confirmed wake. Both HA entities reported on at about 7 seconds, off at 17 seconds and on again at 27 seconds. The readiness result at 18 seconds was other_app. The script stopped before any launch. A separate manual launch a minute after wake succeeded. The trace cannot distinguish an actual resumed app from a transient Samsung response.
+
+The HA script now allows one additional read-only readiness check after a short delay and renewed HA power confirmation. Persistent app or input conflicts give the dashboard a reason to show. The power request and launch each remain limited to one. The regression covers the decision branches and dashboard response offline. The updated script still needs a supervised wake test.
+
+### Creative update · CU7000 0.1.7 and Yellow 0.5.0
+
+Installed the signed living room package in place. Samsung reported version 0.1.7 running and visible after HA launch. The Yellow served 18 collections. The dashboard script accepted the direction setting and selected Tidelands. The gallery sensor identified The long sandbar with a fresh visible report. Verified the two public covers and the new card module served by HA. The installed brightness sensor lacks the extended levels attributes. The card's existing REST fallback returned all settings, including direction, warmth and spread.
+
+The desktop suite exercised 91 works, 32 relief-enabled paintings, new stationery, clock changes and still fallback. A fresh TV report confirms the app is showing art but cannot distinguish a live canvas drawing from its noon JPEG fallback. Check the changing tide, postcard appearance and light direction from the couch.
+
+### Per-room shuffle · Yellow 0.6.0
+
+The bridge randomizes the selected artworks without replacement. Each view retains the original folder, item and index for Tidelands and the paint treatment. Tests cover wraparound, previous and forward history, timed advances, pause, missing collections, rejected selections and rollback on save failure. The dashboard browser test covers editing, clearing, selecting, cancellation and single playback on a narrow screen.
+
+HA's overall configuration check initially passed while script validation rejected an empty object selector. Removed that selector and verified the actual service registration and repair status. Exercised the dashboard action through HA in the inactive family room, verified the selected list and independent living state, then restored single playback. The card reads the shuffle list via the existing authenticated status action.
+
+### Water and Weather, Painted hours and panel layout · Yellow 0.7.0, TV 0.1.8
+
+Verified the museum files against the acquisition checksums and compared the Yellow copies byte for byte. Supervisor returned an empty error during the update. A separate check showed the new version started. Restored and verified the living room interval after the add-on restart. Check the interval separately after future upgrades.
+
+Samsung confirmed the new package running and visible. HA received a Tidelands frame and two successive local minutes from Painted hours. The offline canvas test checks opacity, deterministic replay and change across adjacent minutes for each new scene. The redraw is synchronous. Remote responsiveness during that redraw still needs a physical timing check.
+
+Checked the deployed dashboard with the HA sidebar open at 1280 × 800, 1366 × 768, 1680 × 1050 and 1920 × 1080. All 20 covers fit the available height. Browser tests also cover draft retention, visible feedback inside the modal, schedule access without the brightness sensor, mobile width and shuffle editing.

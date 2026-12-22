@@ -18,11 +18,11 @@ function save(image,name,width) {
 }
 save(scene,'coast',1440);
 (async()=>{
-  for(const [folder,name] of Object.entries({'Monet • Haystacks':'wheat','Van Gogh':'crows','Modern masters':'modern','Soft signals':'sun',
+  for(const [folder,name] of Object.entries({'Water and Weather':'weather','Painted hours':'hours','Paper tides':'paper','Tidelands':'tidelands','Monet • Haystacks':'wheat','Van Gogh':'crows','Modern masters':'modern','Soft signals':'sun',
     'Fuji in blue':'fuji','Snow and mist':'mist','Salt air':'sail','Monet • Water and light':'pond','Night garden':'garden',
     'Color in concert': 'concert', 'Paris to the coast': 'harbor', 'The great outdoors': 'autumn', 'The Grand Tour': 'venice', 'Sunday by the river': 'sunday', 'Color and form': 'hills'})){
     const dir=path.join('gallery',folder);
-    const file=fs.readdirSync(dir).find(f=>f.startsWith('01 '));
+    const file=fs.readdirSync(dir).find(f=>f.startsWith(name==='weather'?'09 ':'01 '));
     save(await loadImage(path.join(dir,file)),name,560);
   }
 })();

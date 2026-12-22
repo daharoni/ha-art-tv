@@ -1,6 +1,6 @@
 # The first hanging
 
-The gallery contains 81 JPEGs and three locally drawn coastal prints. The first 15 museum works are centered on 4K mats. The 60 unmatted reproductions retain their original aspect ratios. Six original prints are full-bleed 4K. Framed shows the whole composition. Fill screen crops proportionally to 16∶9, skipping the baked-in mats on the original museum set. The files have no labels baked into them. OK reveals the title.
+The gallery contains 88 JPEGs and three locally drawn coastal prints. The first 15 museum works are centered on 4K mats. The 60 unmatted reproductions retain their original aspect ratios. Ten original prints are full-bleed 4K. Three 1080p stills accompany the living collection. Framed shows the whole composition. Fill screen crops proportionally to 16∶9, skipping the baked-in mats on the original museum set. The files have no labels baked into them. OK reveals the title.
 
 The Art Institute of Chicago API flagged the Chicago selections as public domain. The Met record flagged its work as public domain. The two Wikimedia Commons file pages provide their source and public-domain notices. Links below go to the source records. tools/museum.json records exact download URLs and filenames.
 
@@ -103,3 +103,26 @@ We compared widescreen crops with texture off, at 50% and at 100%. We left it of
 Try a generative companion to Pacific coast. At breakfast the water just reaches a pale seam in the rock. Come back for coffee and a little more of the seam has slipped under. Keep the boat, headlands and paper grain fixed. Let only the waterline and a few reflected marks change.
 
 Derive the scene from a seed and elapsed time so a returning TV can draw the right tide in one pass. Redraw sparsely while visible and stop completely when hidden. Offer a still edition. Compare two frames ten minutes apart and watch for a minute from the couch. The change should be discoverable in the pair and hard to catch in motion. This is a future experiment. All current prints remain still.
+
+
+## Paper tides
+
+Four original full-bleed 4K collages. Passage borrows the little sail from the collection picker. Apricot hour follows the last light between two headlands. A stone skips twice gives a red pebble a long green wake. The keeper folds the horizon into a beacon. Torn contours, ink lines, paper fibers and the short shadows beneath the cut shapes are seeded in `tools/paper.cjs`. Rebuild with `node tools/paper.cjs` and @napi-rs/canvas.
+
+## Ideas for later
+
+Personal photo collections may fit smaller dedicated picture frames. The current full-size displays prioritize art and temporary household notes.
+
+## Tidelands
+
+Three original 1920 × 1080 works follow a repeating local day. The long sandbar lets a strip of coral rise with an imagined tide. Over the kelp beds faces a terracotta cliff. An island keeps time hangs a luminous disk above a low rock. The water, land and paper marks use a fixed seed. The changing colors and reflections follow the local clock, without a location service or tide forecast.
+
+The TV draws once per minute on a fresh poll while visible. Pause holds both the artwork and its clock. Resume catches up to local time. The normal collection interval still applies. Choose a longer interval to see more of the day. Rebuild the noon stills with `node tools/tidelands.cjs` and @napi-rs/canvas.
+
+## Water and Weather
+
+Sixteen waterfronts move from quiet water and bright sails through a squall to the Thames at dusk. See [the acquisition record](tools/weather.json) for titles, artists, media, dates, source links, image URLs, rights and checksums. Fourteen works come from the National Gallery of Art open access program and two public domain works from the Art Institute of Chicago. The originals keep their proportions. Nine paintings have individually scaled highlights. Watercolors, fog and twilight rely on the broad light.
+
+## Painted hours
+
+Three original clock-driven paintings in `tv/weather.js`. In *A bell in the fog* the sun slips over the arches of a viaduct. *Sails after rain* breaks reflected sails into small streaks of color. *Where the river bends* scatters lilies between the banks. Each minute the TV paints the sky and shoreline, reflects the banks in broken horizontal strips and samples the colors for 49,000 seeded brush marks. The arrangement holds as the light shifts. Rebuild the 1920 × 1080 fallback editions with `node tools/painted-hours.cjs` and @napi-rs/canvas.

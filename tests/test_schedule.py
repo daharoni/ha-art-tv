@@ -126,12 +126,12 @@ class Schedule(unittest.TestCase):
         for key in params.values():
             self.states[key] = 'on'
         self.attrs = {}
-        launch = steps[10]['then'][0]
+        launch = steps[12]['then'][0]
         self.assertTrue(self.check(launch, **params))
         for key in params.values():
             self.states[key] = 'off'
             self.assertFalse(self.check(launch, **params))
-        gate = steps[9]
+        gate = steps[11]
         for content in [{}, dict(reason='timeout'), dict(ready=True, visible='false'), dict(ready=False, visible=False)]:
             self.assertFalse(self.check(gate, awake=dict(status=200, content=content)))
         self.assertTrue(self.check(gate, awake=dict(status=200, content=dict(ready=True, visible=False))))
@@ -141,6 +141,28 @@ class Schedule(unittest.TestCase):
                 self.states[key] = state
                 self.assertFalse(self.check(gate, **params))
             self.states[key] = 'off'
+
+    def test_wake_rechecks_only_readiness(self):
+        steps = self.dashboard_scripts()['afterglow_wake']['sequence']
+        params = steps[0]['variables']
+        self.states.update({key:'off' for key in params.values()})
+        retry = steps[9]
+        self.assertEqual(retry['then'][1]['wait_template'], steps[7]['wait_template'])
+        self.assertFalse(retry['then'][1]['continue_on_timeout'])
+        self.assertEqual(retry['then'][2], steps[8])
+        self.assertEqual([s['action'] for s in retry['then'] if 'action' in s],
+                         ['rest_command.afterglow_panel_ready'])
+        def matches(step, content):
+            return self.check(dict(value_template=step['if']), awake=dict(status=200, content=content), **params)
+        for reason in ('other_app', 'timeout', 'input', 'picture_mode', 'panel_unavailable'):
+            self.assertIs(matches(retry, dict(reason=reason)), reason in ('other_app','timeout'))
+            self.assertIs(matches(steps[10], dict(reason=reason)), reason in ('other_app','input','picture_mode'))
+        self.assertTrue(matches(retry, dict(ready=True, visible=False)))
+        self.assertFalse(matches(retry, dict(ready=True, visible=True)))
+        self.states.update({key:'on' for key in params.values()})
+        self.assertFalse(matches(retry, dict(ready=True, visible=False)))
+        self.states['sensor.afterglow_living'] = 'visible'
+        self.assertFalse(matches(retry, dict(reason='other_app')))
 
     def test_resume_never_switches_input(self):
         path = Path(__file__).resolve().parents[1]/'home-assistant'/'resume.yaml'

@@ -4,6 +4,7 @@ import hashlib
 import json
 import mimetypes
 import re
+import random
 from pathlib import Path
 import secrets
 import shutil
@@ -48,7 +49,7 @@ def library(personal):
     return groups, files
 
 
-EFFECTS = dict(glow=75, texture=55)
+EFFECTS = dict(glow=75, texture=55, direction=100, warmth=100, spread=100)
 DEFAULTS = dict(morning=75, day=90, evening=55, night=30)
 
 
@@ -70,14 +71,52 @@ def daylight(clock, levels=DEFAULTS):
     return previous
 
 
+class Shuffle:
+    """Shuffle artworks, keeping their real collection and index for the TV."""
+    def __init__(self, names, groups, current):
+        if (not isinstance(names, list) or not 2 <= len(names) <= len(groups)
+                or any(not isinstance(n, str) or n not in groups for n in names)
+                or len(set(names)) != len(names)):
+            raise ValueError('Choose at least two different collections')
+        self.names = names.copy()
+        self.works = [(name, i) for name in names for i in range(len(groups[name]))]
+        self.deck = []
+        self.history = []
+        self.cursor = -1
+        self.refill(current)
+
+    def refill(self, current):
+        self.deck = self.works.copy()
+        random.shuffle(self.deck)
+        # Avoid hanging the last piece again at the turn of the deck.
+        if self.deck[-1] == current:
+            other = random.randrange(len(self.deck)-1)
+            self.deck[-1], self.deck[other] = self.deck[other], self.deck[-1]
+
+    def move(self, step):
+        if step < 0:
+            self.cursor = max(0, self.cursor-1)
+        elif self.cursor+1 < len(self.history):
+            self.cursor += 1
+        else:
+            if not self.deck:
+                self.refill(self.history[-1])
+                self.history = self.history[-len(self.works):]
+            self.history.append(self.deck.pop())
+            self.cursor = len(self.history)-1
+        return self.history[self.cursor]
+
+
 class Screen:
     def __init__(self):
         self.collection = BUILTIN
         self.index = 0
+        self.shuffle = None
         self.paused = False
         self.interval = None
         self.light = "auto"
         self.applied = None
+        self.frame = None
         self.levels = {**DEFAULTS, **EFFECTS}
         self.lamp = False
         self.lit = None
@@ -91,6 +130,12 @@ class Screen:
         self.last_note = None
         self.last_shown = None
 
+    def move(self, groups, step):
+        if self.shuffle:
+            self.collection, self.index = self.shuffle.move(step)
+        else:
+            self.index = (self.index + step) % len(groups[self.collection])
+
     def update(self, groups, seconds):
         now = time.monotonic()
         if self.note and self.note['until'] <= now:
@@ -99,7 +144,7 @@ class Screen:
             self.collection, self.index = BUILTIN, 0
         seconds = self.interval if self.interval is not None else seconds
         if not self.paused and seconds and now - self.changed >= seconds:
-            self.index += 1
+            self.move(groups, 1)
             self.changed = now
         self.index %= len(groups[self.collection])
 
@@ -107,8 +152,12 @@ class Screen:
         action = data.get('action')
         if action == 'select' and data.get('collection') in groups:
             self.collection, self.index = data['collection'], 0
+            self.shuffle = None
+        elif action == 'shuffle' and control:
+            self.shuffle = Shuffle(data.get('collections'), groups, (self.collection, self.index))
+            self.move(groups, 1)
         elif action in ('next', 'previous'):
-            self.index = (self.index + (1 if action == 'next' else -1)) % len(groups[self.collection])
+            self.move(groups, 1 if action == 'next' else -1)
         elif action in ('pause', 'resume'):
             self.paused = action == 'pause'
         elif action == 'brightness' and control:
@@ -138,8 +187,11 @@ class Screen:
                 raise ValueError('Use 1–120 characters')
             if type(ttl) is not int or not 1 <= ttl <= 3600:
                 raise ValueError('Use 1–3600 seconds')
+            paper = data.get('paper', 'classic')
+            if paper not in ('classic', 'airmail', 'midnight'):
+                raise ValueError('Unknown stationery')
             self.last_note = secrets.token_hex(8)
-            self.note = dict(id=self.last_note, text=' '.join(text.split()), until=time.monotonic()+ttl)
+            self.note = dict(id=self.last_note, text=' '.join(text.split()), paper=paper, until=time.monotonic()+ttl)
             return
         elif action == 'ack' and not control:
             if self.note and self.note['id'] == data.get('id'):
@@ -171,6 +223,9 @@ class Screen:
             self.applied = level if type(level) in (int, float) and 1 <= level <= 150 else None
             self.last_seen = time.monotonic()
             showing = data.get('showing') if data.get('visible') is True else None
+            minute = data.get('livingMinute')
+            self.frame = ((data.get('livingItem'), minute) if showing == 'art' and
+                          type(minute) is int and 0 <= minute < 1440 else None)
             pending = self.note['id'] if self.note else None
             self.showing = showing if showing in ('art', pending) else None
             if self.showing and self.showing == self.last_note:
@@ -183,7 +238,7 @@ class Screen:
     def view(self, groups):
         note = None
         if self.note:
-            note = dict(id=self.note['id'], text=self.note['text'],
+            note = dict(id=self.note['id'], text=self.note['text'], paper=self.note['paper'],
                         ms=max(0, int((self.note['until']-time.monotonic())*1000)))
         items = groups[self.collection]
         return dict(paused=self.paused, collections=list(groups), collection=self.collection, item=items[self.index],
@@ -197,6 +252,7 @@ class Screen:
         fresh = age is not None and age < 10
         shown = self.showing if fresh else None
         return dict(paused=self.paused, collection=self.collection, showing=shown, active=bool(shown),
+                    shuffle=self.shuffle.names if self.shuffle else [],
                     report_age_ms=int(age*1000) if age is not None else None,
                     last_postcard=self.last_note, last_shown=self.last_shown, acknowledged=self.acknowledged,
                     pending=self.note['id'] if self.note else None)
@@ -215,12 +271,20 @@ def load_rooms(path, groups):
                 screen.levels[key] = value
         if choices.get(name) in groups:
             screen.collection = choices[name]
+        names = choices.get('shuffle', {}).get(name, [])
+        if isinstance(names, list):
+            available = [n for n in groups if n in names]
+            if len(available) >= 2:
+                screen.command(dict(action='shuffle', collections=available), groups, True)
+            elif available:
+                screen.collection = available[0]
     return rooms
 
 
 def save_rooms(path, rooms):
     target = path.with_suffix('.tmp')
     saved = {name: s.collection for name, s in rooms.items()}
+    saved['shuffle'] = {name: s.shuffle.names for name, s in rooms.items() if s.shuffle}
     saved['brightness'] = {name: s.light for name, s in rooms.items()}
     saved['levels'] = {name: s.levels for name, s in rooms.items()}
     saved['lamps'] = {name: s.lamp for name, s in rooms.items()}
@@ -253,7 +317,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
-        if self.server.demo and path in ('/', '/index.html', '/app.js', '/coast.js', '/settings.js'):
+        if self.server.demo and path in ('/', '/index.html', '/app.js', '/coast.js', '/tidelands.js', '/weather.js', '/settings.js'):
             if path == '/settings.js':
                 self.reply(b'window.screenConfig={base:"",key:"demo"};', content='text/javascript')
             elif path.endswith('.js'):
@@ -295,12 +359,12 @@ class Handler(BaseHTTPRequestHandler):
             screen.update(groups, self.server.seconds)
             if data is not None:
                 try:
-                    previous = screen.collection, screen.index, screen.changed, screen.light, screen.levels, screen.lamp
+                    previous = vars(screen).copy()
                     screen.command(data, groups, role=='control')
-                    if data.get('action') in ('select', 'brightness'):
+                    if data.get('action') in ('select', 'shuffle', 'brightness'):
                         save_rooms(self.server.choices, self.server.screens)
                 except OSError:
-                    screen.collection, screen.index, screen.changed, screen.light, screen.levels, screen.lamp = previous
+                    vars(screen).update(previous)
                     return self.reply({'error':'Settings could not be saved'}, 503)
                 except (ValueError, TypeError):
                     return self.reply({'error':'Invalid command or collection'}, 400)
@@ -321,6 +385,8 @@ class Handler(BaseHTTPRequestHandler):
                     result['backlight'] = dict(state='check_restore', original=None, current=None)
                 result['texture'] = screen.texture if result['active'] else None
                 result['lit'] = screen.lit if result['active'] else None
+                result['living_minute'] = (screen.frame[1] if result['active'] and screen.frame and
+                                           screen.frame[0] == groups[screen.collection][screen.index] else None)
                 result['applied'] = screen.applied if result['active'] else None
             result['interval'] = screen.interval if screen.interval is not None else self.server.seconds
             if role == 'tv' and result['item'] in files:
@@ -336,7 +402,7 @@ def build(room, base, keys):
     from xml.etree import ElementTree as ET
     target = ROOT/'dist'/room
     target.mkdir(parents=True, exist_ok=True)
-    for name in ('app.js','coast.js','index.html','icon.png','config.xml'):
+    for name in ('app.js','coast.js','tidelands.js','weather.js','index.html','icon.png','config.xml'):
         shutil.copyfile(WEB/name, target/name)
     settings = dict(room=room, base=base.rstrip('/'), key=keys[room])
     (target/'settings.js').write_text('window.screenConfig='+json.dumps(settings)+';')
