@@ -1,6 +1,22 @@
 # Load alongside afterglow.yaml as a second HA package. Adjust the TV entity
 # and verify the app URL in secrets.yaml. Only explicit launch changes source.
 rest_command:
+  afterglow_panel_status:
+    url: http://local-afterglow:8788/living
+    method: get
+    headers: &wake_headers
+      Authorization: !secret afterglow_wake_auth
+    timeout: 6
+  afterglow_panel_wake:
+    url: http://local-afterglow:8788/living
+    method: post
+    headers: *wake_headers
+    timeout: 12
+  afterglow_panel_ready:
+    url: http://local-afterglow:8788/living/ready
+    method: get
+    headers: *wake_headers
+    timeout: 25
   afterglow_probe_app:
     url: !secret afterglow_app_url
     method: get
@@ -114,7 +130,7 @@ script:
 
   afterglow_wake:
     alias: Afterglow · Turn on and open in the living room
-    description: Manual dashboard request only. Send one wake packet and wait for the app endpoint.
+    description: Manual dashboard request only. Request one explicit power-on from standby and open art once.
     mode: single
     sequence:
       - variables:
@@ -127,45 +143,48 @@ script:
         response_variable: before
       - condition: template
         value_template: "{{ before.status == 200 and before.content.active is false }}"
-      - action: rest_command.afterglow_probe_app
-        continue_on_error: true
-        response_variable: probe
       - condition: template
         value_template: >-
-          {{ probe is not mapping and is_state(player, 'off') and is_state(remote, 'off')
-             and is_state('sensor.afterglow_living', 'idle') }}
-      - action: wake_on_lan.send_magic_packet
-        data:
-          mac: !secret afterglow_living_mac
-      - wait_template: "{{ is_state(player, 'on') and is_state(remote, 'on') }}"
-        timeout: "00:00:45"
+          {{ is_state(player, 'off') and is_state(remote, 'off')
+             and is_state('sensor.afterglow_living', 'idle')
+             and as_timestamp(now()) - as_timestamp(states[player].last_changed) >= 15
+             and as_timestamp(now()) - as_timestamp(states[remote].last_changed) >= 15 }}
+      - action: rest_command.afterglow_panel_wake
+        response_variable: power
+      - condition: template
+        value_template: "{{ power.status == 200 and power.content.woken | default(false) is true }}"
+      - wait_template: >-
+          {{ (is_state(player, 'on') and is_state(remote, 'on'))
+             or is_state('sensor.afterglow_living', 'visible') }}
+        timeout: "00:01:00"
         continue_on_timeout: false
-      - variables:
-          confirmation: {}
-          started: "{{ as_timestamp(states[player].last_changed) }}"
-      - delay: "00:00:05"
-      - action: rest_command.afterglow_probe_app
+      - action: rest_command.afterglow_panel_ready
         response_variable: awake
       - condition: template
         value_template: >-
-          {{ awake.status == 200 and awake.content.visible is boolean
-             and is_state(player, 'on') and is_state(remote, 'on')
-             and as_timestamp(states[player].last_changed) == started
-             and (awake.content.visible or
-                  (state_attr(player, 'source') in [none, 'Smart Hub']
-                   and not state_attr(player, 'app_id') and not state_attr(player, 'app_name')
-                   and not state_attr(player, 'input_source'))) }}
-      - if: "{{ awake.content.visible }}"
+          {{ awake.status == 200 and awake.content.ready | default(false) is true
+             and awake.content.visible is boolean }}
+      - if: "{{ not awake.content.visible and not is_state('sensor.afterglow_living', 'visible') }}"
         then:
-          - wait_template: "{{ is_state('sensor.afterglow_living', 'visible') }}"
-            timeout: "00:00:15"
-            continue_on_timeout: false
-          - variables:
-              confirmation: {room: living, accepted: true}
-        else:
-          - action: script.afterglow_launch
-            data: {room: living}
-            response_variable: confirmation
+          - condition: template
+            value_template: >-
+              {{ is_state('sensor.afterglow_living', 'idle')
+                 and is_state(player, 'on') and is_state(remote, 'on')
+                 and state_attr(player, 'source') in [none, 'Smart Hub']
+                 and not state_attr(player, 'app_id') and not state_attr(player, 'app_name')
+                 and not state_attr(player, 'input_source') }}
+          - action: rest_command.afterglow_open_app
+            continue_on_error: true
+      - wait_template: "{{ is_state('sensor.afterglow_living', 'visible') }}"
+        timeout: "00:00:35"
+        continue_on_timeout: false
+      - action: rest_command.afterglow_status
+        data: {room: living}
+        response_variable: after
+      - condition: template
+        value_template: "{{ after.status == 200 and after.content.active is true and after.content.report_age_ms | int(99999) < 3000 }}"
+      - variables:
+          confirmation: {room: living, accepted: true}
       - stop: Finished manual wake
         response_variable: confirmation
 

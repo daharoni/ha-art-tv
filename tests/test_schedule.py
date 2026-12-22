@@ -112,17 +112,30 @@ class Schedule(unittest.TestCase):
             self.assertIs(self.check({'value_template': interval}, operation='interval', seconds=seconds),
                           not 5 <= seconds <= 86400)
 
-    def test_wake_requires_two_off_reports_and_no_http_response(self):
+    def test_wake_requires_two_off_reports_and_panel_readiness(self):
         steps = self.dashboard_scripts()['afterglow_wake']['sequence']
         params = steps[0]['variables']
         self.states.update({key:'off' for key in params.values()})
         self.assertTrue(self.check(steps[1], room='living', **params))
         self.assertFalse(self.check(steps[1], room='family', **params))
-        gate = steps[5]
-        self.assertEqual(steps[6]['action'], 'wake_on_lan.send_magic_packet')
-        self.assertTrue(self.check(gate, **params))
-        for status in [200, 404, 503]:
-            self.assertFalse(self.check(gate, probe=dict(status=status), **params))
+        self.assertEqual(steps[5]['action'], 'rest_command.afterglow_panel_wake')
+        self.assertFalse(self.check(steps[6], power=dict(status=200, content=dict(reason='busy'))))
+        self.assertTrue(self.check(steps[6], power=dict(status=200, content=dict(woken=True))))
+        self.assertFalse(steps[7]['continue_on_timeout'])
+        self.assertEqual(steps[8]['action'], 'rest_command.afterglow_panel_ready')
+        for key in params.values():
+            self.states[key] = 'on'
+        self.attrs = {}
+        launch = steps[10]['then'][0]
+        self.assertTrue(self.check(launch, **params))
+        for key in params.values():
+            self.states[key] = 'off'
+            self.assertFalse(self.check(launch, **params))
+        gate = steps[9]
+        for content in [{}, dict(reason='timeout'), dict(ready=True, visible='false'), dict(ready=False, visible=False)]:
+            self.assertFalse(self.check(gate, awake=dict(status=200, content=content)))
+        self.assertTrue(self.check(gate, awake=dict(status=200, content=dict(ready=True, visible=False))))
+        gate = steps[1]
         for key in params.values():
             for state in ('on','playing','paused','unknown','unavailable'):
                 self.states[key] = state

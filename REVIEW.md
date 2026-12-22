@@ -88,3 +88,51 @@ The living room TV accepted the signed 0.1.2 update. With the Mac bridge stopped
 Claude Fable helped plan the room selector, authored the Night garden generator and independently reviewed the commands. Direct playback now checks for fresh reports and validates intervals. The card requires a matching room receipt before clearing its draft. Family room setup allows selecting the first collection in advance. Launch and postcards remain hidden there until pairing.
 
 Remaining device checks include physical OK on the remote, extended idle and screen protection, color and framing at couch distance, standby wake and HDMI recovery. Repeat device tests on the QN90H before allowing any automatic input changes. Presence-based power rules remain disabled.
+
+## CU7000 observation run · Afterglow 0.1.6
+
+During one manual cycle the recorder took 100 samples about three seconds apart. Neither the recording nor the summary sends controls. The control-status GET allows the bridge's ordinary clock-driven rotation and postcard expiry to advance. No raw home logs belong in this repository.
+
+| Observation | Evidence | Consequence |
+| --- | --- | --- |
+| Art was visible | The app endpoint and the bridge agreed in all 90 comparable samples, including 27 visible and 63 hidden. Ten app reads failed during the power transition. | Require fresh positive evidence from both to describe art as visible. Treat missing data as unknown. |
+| A background app can remain running | In 51 samples Afterglow was running but hidden, including all 18 samples where the device reported standby. | Running alone establishes neither foreground nor power. |
+| The input label persisted | The same HDMI label appeared during art, YouTube, and while both apps were hidden. The HA player had no source attribute value throughout. | An input label or two hidden apps cannot establish an idle screen. |
+| Standby remained reachable | Both HA entities agreed on off in all 18 explicit standby samples. Samsung continued to answer the application endpoint. | The current reachability veto can block a legitimate wake. Do not simply remove that veto. |
+| Power-up readings disagreed | Samsung first reported on about 30 seconds before both HA entities reported on. Only two positive on readings occurred in that interval, with eight missing device reads between them. The app endpoints had ten consecutive failed samples around startup. | HA off plus a failed app probe can overlap a manual startup. Never launch automatically on that combination. |
+
+The device observations do not establish the exact time of the remote press. They do not cover overnight standby, a network outage, CEC wake, or the QN90H. Keep automatic wake off pending further tests. No app control or automation changes were made during this diagnostic.
+
+The first HDMI step did not establish an active console signal. After a manual power-on from art, Smart Hub appeared for about 20 seconds before a live stream started automatically. The service was unidentified. The final input read TV with both monitored apps hidden. No reliable signal marked the transition from Home to playback. Treat both as protected viewing. A timed delay cannot establish that the screen is idle. A wake packet alone could leave live content playing instead of art.
+
+### Active Nintendo Switch follow-up
+
+The observer selected the powered-on Nintendo Switch. All 12 samples reported HDMI3 and both apps hidden, with the bridge inactive. The first six reported Game picture mode and the last six Movie. The cause of the change is unconfirmed. Game is a useful reason to block automation. Its absence cannot establish that the console is idle. No TV controls were sent.
+
+### CU7000 supervised wake and launch · Afterglow 0.1.6
+
+One trial began with the TV on and Afterglow closed. After remote standby, the Yellow sent a default Wake-on-LAN packet and later a subnet-directed packet. The set still reported standby after the respective 90 s and 30 s observation windows. The configured MAC matched the panel. Packet delivery was not measured.
+
+The paired Mac then sent Samsung IP Control `powerOn`. Samsung acknowledged it and the device reported on within about 14 s. The Yellow requested Afterglow once via `rest_command.afterglow_open_app` about 15 s after powerOn. It returned HTTP 200. The bridge reported visible art around 29 s after powerOn. Both HA power entities reported off for four consecutive three-second samples despite fresh art reports. Samsung app visibility and the bridge agreed around 47 s, with HA power back on by 50 s. A transient HA app probe error resolved without another launch.
+
+This tested the individual HA services under supervision, not the dashboard wake script or an autonomous wake. The successful power request required the Mac. Evaluate a paired, explicit power-on path on the Yellow separately. A fresh art report should veto further power and launch attempts, including during app endpoint timeouts. Keep unattended wake disabled.
+
+The observer saw Smart Hub play a live TV clip with sound in a small preview panel before Afterglow appeared. The full live TV app did not open. The startup was audible even though the launch succeeded. The recorder did not measure preview timing or audio. Require a quiet startup in a supervised retest before enabling automatic wake. Check the TV's Home preview settings first and preserve normal viewing audio settings.
+
+### CU7000 · Yellow IP Remote trials
+
+The Yellow accepted the existing paired IP Remote credentials with certificate pinning. Samsung echoed numeric ID 1 as a string. Both standby and on were readable from HA. In the first supervised trial the TV's app endpoint took about 44 seconds to respond, past the initial 24-second limit. The scripted launch was skipped. A subsequent single HA launch produced visible art.
+
+In the second trial the TV answered readiness probes after about nine seconds. HA sent the app request once and received a client error. The user saw Smart Hub or live TV. Neither the gallery nor a later app probe showed art. HA registered power-on about 34 seconds after wake. Early HTTP readiness was insufficient on this boot.
+
+Bridge 0.3.2 separates the power request from a read-only readiness check after HA catches up. The manual script waits for both power entities and checks again before changing source. A Samsung HDMI label vetoes launch even though it can be stale. A TV input label cannot rule out every app. No audio or volume commands are used. Keep unattended switching disabled.
+
+The supervised 0.3.2 run completed through the same HA script used by the dashboard. From standby, both HA entities were on at about 10 seconds, the single launch went out at 18 seconds, and fresh art was confirmed at 35 seconds. A subsequent check found Samsung running and visible, with the gallery report under one second old. The viewer heard a short preview with sound. No Mac TV command was needed. This is one successful run from short standby. Overnight standby and a silent start remain unverified.
+
+### CU7000 · scheduled backlight
+
+On the Yellow, bridge 0.4.0 used the existing 75% manual target. With Afterglow visible in TV / Movie the CU7000 read 5 before ownership and 4 while tracking. The TV client reported 93.8% software brightness. During a user switch to YouTube Samsung temporarily reported Gen_327705. The worker deferred restoration until Movie returned. Within 36 seconds of the hidden report the bridge was idle, an independent read showed 5 and the private journal was gone.
+
+Fable flagged a picture-mode race before discarding the saved baseline, a transient brightness dip on failed reads, startup recovery failures and excessive schedule polling. Version 0.4.1 rechecks the profile and value before yielding to manual adjustments, retains verified compensation through dropped reads, exposes check_restore in living-room control status when a pending journal cannot start, and groups fade changes by integer panel step while tracking. It checks deferred restoration more frequently during app transitions. Samsung has no atomic compare-and-set here. A profile switch during the final write can still race the checks. A remote adjustment to the same numeric level as the worker's own write is indistinguishable.
+
+The second supervised trial on 0.4.1 repeated 5 → 4 → 5 at the unchanged 75% slider position. About 19 seconds after Afterglow went hidden the worker was idle, the CU7000 read 5 in Movie and the restore file was gone. Samsung confirmed YouTube visible. These are two individual app switches, not a timing guarantee. Auto scheduling and interrupted writes were tested offline. Power loss, HDMI transitions and overnight recovery still need live testing.

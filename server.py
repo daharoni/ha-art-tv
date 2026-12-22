@@ -189,6 +189,9 @@ class Screen:
         return dict(paused=self.paused, collections=list(groups), collection=self.collection, item=items[self.index],
                     index=self.index, count=len(items), note=note, acknowledged=self.acknowledged)
 
+    def brightness(self):
+        return daylight(time.localtime(), self.levels) if self.light == 'auto' else self.light
+
     def status(self):
         age = time.monotonic()-self.last_seen if self.last_seen is not None else None
         fresh = age is not None and age < 10
@@ -304,9 +307,18 @@ class Handler(BaseHTTPRequestHandler):
             result = screen.status() if role=='control' else screen.view(groups)
             result['light'] = screen.light
             result['lamp'] = screen.lamp
-            result['brightness'] = daylight(time.localtime(), screen.levels) if screen.light == 'auto' else screen.light
+            result['brightness'] = screen.brightness()
+            if room == 'living' and getattr(self.server, 'backlight', None):
+                worker = self.server.backlight
+                if role == 'tv':
+                    result['brightness'] = worker.render(result['brightness'])
+                else:
+                    state, original, current = worker.snapshot
+                    result['backlight'] = dict(state=state, original=original, current=current)
             result['levels'] = screen.levels
             if role == 'control':
+                if room == 'living' and getattr(self.server, 'restore_error', False):
+                    result['backlight'] = dict(state='check_restore', original=None, current=None)
                 result['texture'] = screen.texture if result['active'] else None
                 result['lit'] = screen.lit if result['active'] else None
                 result['applied'] = screen.applied if result['active'] else None
@@ -343,6 +355,7 @@ def main():
     parser.add_argument('--seconds', type=int, default=1800, help='Rotation interval, 0 to disable')
     parser.add_argument('--prepare', choices=ROOMS)
     parser.add_argument('--url')
+    parser.add_argument('--ha-wake', action='store_true', help='Only inside HA app network')
     args = parser.parse_args()
     private = ROOT/'.local'
     private.mkdir(mode=0o700, exist_ok=True)
@@ -362,6 +375,16 @@ def main():
         server.choices = private/('demo.json' if server.demo else 'choices.json')
         server.screens = load_rooms(server.choices, server.library[0])
         server.lock = threading.Lock()
+        if not server.demo:
+            server.restore_error = (private/'living-restore.json').exists()
+        if args.ha_wake and not server.demo:
+            import samsung_wake
+            try:
+                samsung_wake.start(server, private/'living-wake.json')
+                if getattr(server, 'backlight', None):
+                    server.restore_error = False
+            except (OSError, ValueError, KeyError, TypeError):
+                print('Private wake service unavailable. Check pairing configuration.', flush=True)
         server.seconds = max(0,args.seconds)
         print('Browser demo http://127.0.0.1:%s/ (local only)'%args.port if server.demo
               else 'Bridge listening on '+str(server.server_address),flush=True)
